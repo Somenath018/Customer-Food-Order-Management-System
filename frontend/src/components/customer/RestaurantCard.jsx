@@ -18,7 +18,7 @@ export const RestaurantCard = ({ restaurant, onClick }) => {
   return (
     <div
       onClick={onClick}
-      className="group bg-white rounded-3xl overflow-hidden border border-slate-200/80 hover:border-orange-300 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
+      className="group bg-[var(--bg-surface)] rounded-3xl overflow-hidden border border-[var(--border-subtle)] hover:border-[var(--brand-border)] hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
     >
       {/* Image Container with Offer Overlay */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
@@ -59,11 +59,11 @@ export const RestaurantCard = ({ restaurant, onClick }) => {
       <div className="p-4 flex flex-col flex-1 justify-between space-y-3">
         <div>
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-base font-extrabold text-slate-900 group-hover:text-[#FF5200] transition-colors line-clamp-1">
+            <h3 className="text-base font-extrabold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors line-clamp-1">
               {name}
             </h3>
             {/* Rating Pill */}
-            <div className="flex items-center space-x-1 px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-extrabold text-xs shrink-0 shadow-xs">
+            <div className="flex items-center space-x-1 px-2 py-0.5 rounded-lg bg-[var(--accent-teal)] text-white font-extrabold text-xs shrink-0 shadow-xs">
               <Star className="w-3 h-3 fill-white" />
               <span>{Number(rating).toFixed(1)}</span>
             </div>
@@ -92,7 +92,7 @@ export const RestaurantCard = ({ restaurant, onClick }) => {
             <Bike className="w-3.5 h-3.5 text-slate-400" />
             <span>{isFreeDelivery ? 'Free Delivery' : `₹${delivery_fee} Delivery Fee`}</span>
           </span>
-          <span className="text-[#FF5200] font-bold group-hover:translate-x-0.5 transition-transform">
+          <span className="text-[var(--brand-primary)] font-bold group-hover:translate-x-0.5 transition-transform">
             View Menu →
           </span>
         </div>

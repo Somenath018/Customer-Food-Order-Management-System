@@ -2,11 +2,12 @@ import { store } from '../data/store.js';
 
 export const getAllRestaurants = (req, res) => {
   try {
-    const { cuisine, search, onlyOpen } = req.query;
+    const { cuisine, search, onlyOpen, onlyVeg } = req.query;
     const restaurants = store.getRestaurants({
       cuisine,
       search,
-      onlyOpen: onlyOpen === 'true'
+      onlyOpen: onlyOpen === 'true',
+      onlyVeg: onlyVeg === 'true'
     });
     res.json({ success: true, count: restaurants.length, restaurants });
   } catch (error) {
@@ -16,11 +17,12 @@ export const getAllRestaurants = (req, res) => {
 
 export const getDishes = (req, res) => {
   try {
-    const { cuisine, category, search, onlyVeg } = req.query;
+    const { cuisine, category, search, onlyVeg, onlyOpen } = req.query;
     const dishes = store.getDishes({
       category: category || cuisine,
       search,
-      onlyVeg: onlyVeg === 'true'
+      onlyVeg: onlyVeg === 'true',
+      onlyOpen: onlyOpen === 'true'
     });
     res.json({ success: true, count: dishes.length, dishes });
   } catch (error) {
@@ -33,7 +35,7 @@ export const getRestaurantById = (req, res) => {
     const { id } = req.params;
     const restaurant = store.getRestaurantById(id);
 
-    if (!restaurant) {
+    if (!restaurant || !restaurant.is_approved) {
       return res.status(404).json({ success: false, message: 'Restaurant not found.' });
     }
 
@@ -53,47 +55,42 @@ export const getRestaurantById = (req, res) => {
 
 export const getMyRestaurant = (req, res) => {
   try {
-    const ownerId = req.user.id;
     const { restaurantId } = req.query;
+    const { forbidden, restaurant } = store.getRestaurantForUser(req.user, restaurantId);
 
-    let restaurant = null;
-
-    // If role is restaurant partner, strictly lock to their assigned restaurant
-    if (req.user.role === 'restaurant') {
-      if (req.user.restaurant_id) {
-        restaurant = store.getRestaurantById(req.user.restaurant_id);
-      }
-      if (!restaurant) {
-        restaurant = store.getRestaurantByOwnerId(ownerId);
-      }
-    } else if (req.user.role === 'admin') {
-      if (restaurantId) {
-        restaurant = store.getRestaurantById(restaurantId);
-      }
+    if (forbidden) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: You cannot access another restaurant dashboard.'
+      });
     }
 
     if (!restaurant) {
-      restaurant = store.getRestaurantByOwnerId(ownerId) || (restaurantId ? store.getRestaurantById(restaurantId) : store.restaurants[0]);
+      return res.status(404).json({
+        success: false,
+        message: 'No restaurant profile is linked to this partner account.'
+      });
     }
 
     const menu = store.getMenuByRestaurantId(restaurant.id);
     const activeOrders = store.getOrders({ restaurantId: restaurant.id });
 
-    // Only platform admin gets the list of all restaurants; restaurant partner only gets their own
     const allRestaurants = req.user.role === 'admin'
-      ? store.restaurants.map(r => ({
+      ? store.restaurants.map((r) => ({
           id: r.id,
           name: r.name,
           cuisine: r.cuisine,
           address: r.address,
-          rating: r.rating
+          rating: r.rating,
+          is_approved: Boolean(r.is_approved)
         }))
       : [{
           id: restaurant.id,
           name: restaurant.name,
           cuisine: restaurant.cuisine,
           address: restaurant.address,
-          rating: restaurant.rating
+          rating: restaurant.rating,
+          is_approved: Boolean(restaurant.is_approved)
         }];
 
     res.json({
@@ -113,19 +110,32 @@ export const getMyRestaurant = (req, res) => {
 export const updateRestaurant = (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
-
     const restaurant = store.getRestaurantById(id);
     if (!restaurant) {
       return res.status(404).json({ success: false, message: 'Restaurant not found.' });
     }
 
-    // Role check: Admin or the owner
-    if (req.user.role !== 'admin' && restaurant.owner_id !== req.user.id) {
+    if (req.user.role !== 'admin' && !store.isRestaurantOwnedBy(id, req.user)) {
       return res.status(403).json({ success: false, message: 'Not authorized to edit this restaurant.' });
     }
 
-    const updated = store.updateRestaurant(id, updates);
+    const allowedFields = ['name', 'cuisine', 'description', 'phone', 'address', 'delivery_fee', 'delivery_time_mins', 'image_url', 'min_order'];
+    const safeUpdates = {};
+    for (const key of allowedFields) {
+      if (req.body[key] !== undefined) {
+        if (key === 'delivery_fee' || key === 'delivery_time_mins' || key === 'min_order') {
+          const num = Number(req.body[key]);
+          if (!Number.isFinite(num) || num < 0) {
+            return res.status(400).json({ success: false, message: `Invalid numeric value for ${key}.` });
+          }
+          safeUpdates[key] = num;
+        } else {
+          safeUpdates[key] = String(req.body[key]).trim();
+        }
+      }
+    }
+
+    const updated = store.updateRestaurant(id, safeUpdates);
     res.json({ success: true, message: 'Restaurant updated successfully.', restaurant: updated });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -139,6 +149,17 @@ export const toggleOpenStatus = (req, res) => {
 
     if (!restaurant) {
       return res.status(404).json({ success: false, message: 'Restaurant not found.' });
+    }
+
+    if (req.user.role !== 'admin' && !store.isRestaurantOwnedBy(id, req.user)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to change status for this restaurant.' });
+    }
+
+    if (!restaurant.is_approved && !restaurant.is_open) {
+      return res.status(403).json({
+        success: false,
+        message: 'Restaurant is pending admin approval and cannot open for orders yet.'
+      });
     }
 
     const updated = store.updateRestaurant(id, { is_open: !restaurant.is_open });

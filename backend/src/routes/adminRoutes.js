@@ -5,7 +5,10 @@ import {
   toggleCustomerRestriction,
   listAllDriversAdmin,
   addDeliveryPartnerAdmin,
-  deleteDeliveryPartnerAdmin
+  approveDeliveryPartnerAdmin,
+  deleteDeliveryPartnerAdmin,
+  listAllRestaurantsAdmin,
+  approveRestaurantAdmin
 } from '../controllers/adminController.js';
 import { authenticate, authorize } from '../middleware/authMiddleware.js';
 
@@ -13,18 +16,23 @@ const router = express.Router();
 
 router.use(authenticate, authorize('admin'));
 
-// Platform KPI overview (orders count, revenue, customer/fleet totals)
+// Platform KPI overview
 router.get('/stats', getAdminOverview);
 router.get('/overview', getAdminOverview);
 
-// Customer Governance (View customers, Restrict / Unrestrict account)
+// Customer Governance
 router.get('/customers', listAllCustomers);
-router.get('/users', listAllCustomers); // alias for backwards compatibility
+router.get('/users', listAllCustomers);
 router.patch('/customers/:id/toggle-restriction', toggleCustomerRestriction);
 
-// Delivery Fleet Governance (View drivers, Add delivery partner, Delete delivery partner)
+// Restaurant Governance (Approve / Suspend Partner Kitchens)
+router.get('/restaurants', listAllRestaurantsAdmin);
+router.patch('/restaurants/:id/approval', approveRestaurantAdmin);
+
+// Delivery Fleet Governance
 router.get('/drivers', listAllDriversAdmin);
 router.post('/drivers', addDeliveryPartnerAdmin);
+router.patch('/drivers/:id/approval', approveDeliveryPartnerAdmin);
 router.delete('/drivers/:id', deleteDeliveryPartnerAdmin);
 
 export default router;

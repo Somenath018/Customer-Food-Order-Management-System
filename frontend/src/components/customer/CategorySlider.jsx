@@ -36,8 +36,8 @@ export const CategorySlider = ({ selectedCategory, onSelectCategory }) => {
               <div
                 className={`w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden p-1 transition-all duration-300 transform group-hover:scale-105 shadow-md ${
                   isSelected
-                    ? 'ring-4 ring-[#FF5200] bg-orange-100'
-                    : 'border-2 border-slate-200 bg-white group-hover:border-orange-300'
+                    ? 'ring-4 ring-[var(--brand-primary)] bg-[var(--brand-soft)]'
+                    : 'border-2 border-[var(--border-subtle)] bg-[var(--bg-surface)] group-hover:border-[var(--brand-border)]'
                 }`}
               >
                 <img
@@ -49,7 +49,7 @@ export const CategorySlider = ({ selectedCategory, onSelectCategory }) => {
               </div>
               <span
                 className={`text-xs font-bold transition-colors ${
-                  isSelected ? 'text-[#FF5200] font-black' : 'text-slate-700 group-hover:text-[#FF5200]'
+                  isSelected ? 'text-[var(--brand-primary)] font-black' : 'text-[var(--text-secondary)] group-hover:text-[var(--brand-primary)]'
                 }`}
               >
                 {cat.name}

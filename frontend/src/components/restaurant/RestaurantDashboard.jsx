@@ -34,11 +34,12 @@ export const RestaurantDashboard = ({ onBackToCustomer }) => {
   const { lastEvent } = useSocket();
 
   const [restaurant, setRestaurant] = useState(null);
-  const [selectedRestId, setSelectedRestId] = useState(user?.restaurant_id || 'rest_biryani_01');
+  const [selectedRestId, setSelectedRestId] = useState(user?.restaurant_id || null);
   const [allRestaurants, setAllRestaurants] = useState([]);
   const [menu, setMenu] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'menu' | 'profile' | 'analytics'
   const [orderFilter, setOrderFilter] = useState('all'); // 'all' | 'new' | 'kitchen' | 'ready' | 'completed'
 
@@ -73,9 +74,12 @@ export const RestaurantDashboard = ({ onBackToCustomer }) => {
   const loadDashboardData = useCallback(async (targetId) => {
     try {
       setLoading(true);
-      const res = await api.getMyRestaurant(targetId || selectedRestId);
+      setLoadError('');
+      const requestedId = user?.role === 'admin' ? (targetId || selectedRestId || undefined) : undefined;
+      const res = await api.getMyRestaurant(requestedId);
       if (res && res.restaurant) {
         setRestaurant(res.restaurant);
+        setSelectedRestId(res.restaurant.id);
         setMenu(res.restaurant.menu || []);
         setOrders(res.restaurant.activeOrders || []);
         if (res.allRestaurants) {
@@ -88,17 +92,19 @@ export const RestaurantDashboard = ({ onBackToCustomer }) => {
           description: res.restaurant.description || '',
           phone: res.restaurant.phone || '',
           address: res.restaurant.address || '',
-          delivery_fee: res.restaurant.delivery_fee || 2.99,
+          delivery_fee: res.restaurant.delivery_fee ?? 29,
           delivery_time_mins: res.restaurant.delivery_time_mins || 30,
           image_url: res.restaurant.image_url || ''
         });
       }
     } catch (err) {
       console.error('Error loading restaurant dashboard:', err);
+      setRestaurant(null);
+      setLoadError(err.message || 'Unable to load your restaurant dashboard.');
     } finally {
       setLoading(false);
     }
-  }, [selectedRestId]);
+  }, [selectedRestId, user?.role]);
 
   useEffect(() => {
     loadDashboardData();
@@ -172,8 +178,9 @@ export const RestaurantDashboard = ({ onBackToCustomer }) => {
     try {
       const res = await api.toggleMenuItem(restaurant.id, dishId);
       if (res) {
+        const nextAvail = res.item?.is_available ?? res.is_available;
         setMenu((prev) =>
-          prev.map((m) => (m.id === dishId ? { ...m, is_available: res.is_available } : m))
+          prev.map((m) => (m.id === dishId ? { ...m, is_available: nextAvail } : m))
         );
       }
     } catch (err) {
@@ -255,14 +262,60 @@ export const RestaurantDashboard = ({ onBackToCustomer }) => {
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto px-4 py-16 flex flex-col items-center justify-center space-y-3">
-        <div className="w-10 h-10 border-4 border-[#FF5200] border-t-transparent rounded-full animate-spin"></div>
-        <span className="text-xs font-black text-slate-700">Connecting to Partner Kitchen...</span>
+        <div className="w-10 h-10 border-4 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin"></div>
+        <span className="text-xs font-black text-[var(--text-primary)]">Connecting to Partner Kitchen...</span>
       </div>
     );
   }
 
+  if (loadError || !restaurant) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16">
+        <div className="bg-[var(--bg-surface)] rounded-3xl p-8 border border-rose-300 text-center space-y-3 shadow-sm">
+          <AlertCircle className="w-10 h-10 text-rose-700 mx-auto" />
+          <h3 className="text-lg font-black text-[var(--text-primary)]">Restaurant Dashboard Unavailable</h3>
+          <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
+            {loadError || 'No restaurant profile is linked to your account yet.'}
+          </p>
+          <div className="flex items-center justify-center gap-2 pt-2">
+            {onBackToCustomer && (
+              <button
+                type="button"
+                onClick={onBackToCustomer}
+                className="px-4 py-2 rounded-2xl border border-[var(--border-strong)] text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                Back to Customer View
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => loadDashboardData()}
+              className="px-4 py-2 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-xs font-extrabold cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isApproved = Boolean(restaurant.is_approved);
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {!isApproved && (
+        <div role="status" className="rounded-3xl bg-amber-50 border border-amber-300 p-4 sm:p-5 flex items-start space-x-3 shadow-xs">
+          <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="text-xs text-amber-950 space-y-1">
+            <h3 className="font-black text-sm">Pending Platform Approval</h3>
+            <p className="text-amber-900 leading-relaxed">
+              Your kitchen <strong>{restaurant.name}</strong> has been created and linked exclusively to your account.
+              You can configure your menu and restaurant profile right now, but your store cannot go live or accept orders until a Platform Admin approves it.
+            </p>
+          </div>
+        </div>
+      )}
       {/* Top Banner & Online Toggle */}
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
@@ -333,28 +386,38 @@ export const RestaurantDashboard = ({ onBackToCustomer }) => {
         )}
 
         {/* Live Store Status Switch */}
-        <div className="flex items-center space-x-3 bg-slate-50 p-2 sm:px-4 sm:py-2.5 rounded-2xl border border-slate-200">
+        <div className="flex items-center space-x-3 bg-[var(--bg-subtle)] p-2 sm:px-4 sm:py-2.5 rounded-2xl border border-[var(--border-subtle)]">
           <div className="flex flex-col text-right">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+            <span className="text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
               Kitchen Status
             </span>
             <span
               className={`text-xs font-black ${
-                restaurant?.is_open ? 'text-emerald-600' : 'text-rose-600'
+                !isApproved
+                  ? 'text-amber-800'
+                  : restaurant?.is_open
+                  ? 'text-emerald-700'
+                  : 'text-rose-700'
               }`}
             >
-              {restaurant?.is_open ? 'ACCEPTING ORDERS' : 'STORE CLOSED'}
+              {!isApproved ? 'PENDING APPROVAL' : restaurant?.is_open ? 'ACCEPTING ORDERS' : 'STORE CLOSED'}
             </span>
           </div>
 
           <button
+            type="button"
             onClick={handleToggleStoreOpen}
-            className={`p-1.5 rounded-2xl transition-colors cursor-pointer ${
-              restaurant?.is_open ? 'text-emerald-600' : 'text-slate-400'
+            disabled={!isApproved}
+            className={`p-1.5 rounded-2xl transition-colors ${
+              !isApproved
+                ? 'text-stone-400 cursor-not-allowed opacity-60'
+                : restaurant?.is_open
+                ? 'text-[var(--accent-teal)] cursor-pointer'
+                : 'text-stone-500 cursor-pointer'
             }`}
-            title="Toggle store open/closed"
+            title={!isApproved ? 'Awaiting platform admin approval' : 'Toggle store open/closed'}
           >
-            {restaurant?.is_open ? (
+            {restaurant?.is_open && isApproved ? (
               <ToggleRight className="w-10 h-10" />
             ) : (
               <ToggleLeft className="w-10 h-10" />

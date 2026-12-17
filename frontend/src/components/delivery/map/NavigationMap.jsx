@@ -160,36 +160,38 @@ export const NavigationMap = ({
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden border border-dark-700 shadow-xl" style={{ height }}>
+    <div className="relative rounded-2xl overflow-hidden border border-[var(--border-subtle)] shadow-sm" style={{ height }}>
       <div ref={mapContainerRef} className="w-full h-full" />
 
-      {/* Floating Control Overlay */}
       <div className="absolute top-3 right-3 z-[400] flex flex-col space-y-2">
         <button
+          type="button"
           onClick={recenter}
           title="Recenter on My Location"
-          className="p-2.5 rounded-xl bg-dark-900/90 hover:bg-dark-800 text-[#ff7332] border border-dark-700 shadow-lg backdrop-blur-md transition cursor-pointer"
+          aria-label="Recenter map on my location"
+          className="p-2.5 rounded-xl bg-white/95 hover:bg-white text-[var(--brand-primary)] border border-[var(--border-strong)] shadow-md backdrop-blur-md transition cursor-pointer"
         >
           <Compass className="w-5 h-5" />
         </button>
         <button
+          type="button"
           onClick={openGoogleMaps}
           title="Open in Google Maps"
-          className="p-2.5 rounded-xl bg-dark-900/90 hover:bg-dark-800 text-blue-400 border border-dark-700 shadow-lg backdrop-blur-md transition cursor-pointer"
+          aria-label="Open destination in Google Maps"
+          className="p-2.5 rounded-xl bg-white/95 hover:bg-white text-[var(--accent-teal)] border border-[var(--border-strong)] shadow-md backdrop-blur-md transition cursor-pointer"
         >
           <ExternalLink className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Current Destination indicator */}
-      <div className="absolute bottom-3 left-3 z-[400] bg-dark-900/95 backdrop-blur-md px-3.5 py-2 rounded-xl border border-dark-700 text-xs flex items-center space-x-2 shadow-lg">
-        <Navigation className="w-3.5 h-3.5 text-[#FF5200] animate-spin" />
-        <span className="font-semibold text-white">
+      <div className="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-xl border border-[var(--border-strong)] text-xs flex items-center space-x-2 shadow-md">
+        <Navigation className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+        <span className="font-semibold text-[var(--text-primary)]">
           Navigating to:{' '}
-          <span className="text-[#ff7332] font-bold">
+          <span className="text-[var(--brand-primary)] font-bold">
             {activeStage === 'heading_to_restaurant' || activeStage === 'at_restaurant'
               ? 'Restaurant (Pickup)'
-              : 'Customer (Dropoff Doorstep)'}
+              : 'Customer (Dropoff)'}
           </span>
         </span>
       </div>

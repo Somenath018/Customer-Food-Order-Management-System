@@ -10,44 +10,43 @@ export const OrderItemChecklist = ({ items = [], onAllCheckedChange }) => {
     const next = { ...checkedItems, [id]: !checkedItems[id] };
     setCheckedItems(next);
 
-    const allChecked = items.length > 0 && items.every(i => next[i.id || i.menu_item_id]);
+    const allChecked = items.length > 0 && items.every((i) => next[i.id || i.menu_item_id]);
     if (onAllCheckedChange) {
       onAllCheckedChange(allChecked);
     }
   };
 
-  const allDone = items.length > 0 && items.every(i => checkedItems[i.id || i.menu_item_id]);
+  const allDone = items.length > 0 && items.every((i) => checkedItems[i.id || i.menu_item_id]);
 
   return (
-    <div className="bg-[#0e121c] border border-dark-700/80 rounded-2xl p-4 space-y-3">
+    <div className="bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-2xl p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-2">
-          <PackageCheck className="w-4 h-4 text-[#FF5200]" />
-          <h4 className="font-extrabold text-xs text-white uppercase tracking-wider">
-            Kitchen Pickup & Packing Checklist
+          <PackageCheck className="w-4 h-4 text-[var(--brand-primary)]" />
+          <h4 className="font-extrabold text-xs text-[var(--text-primary)] uppercase tracking-wider">
+            Kitchen Pickup Checklist
           </h4>
         </div>
         <span
           className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
             allDone
-              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-              : 'bg-dark-800 text-gray-400 border border-dark-700'
+              ? 'bg-[var(--accent-teal-soft)] text-[var(--accent-teal-text)] border border-teal-300'
+              : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-strong)]'
           }`}
         >
           {Object.values(checkedItems).filter(Boolean).length}/{items.length} Checked
         </span>
       </div>
 
-      <p className="text-xs text-gray-400">
-        Verify each item, thermal packaging, and cutlery with kitchen staff before leaving:
+      <p className="text-xs text-[var(--text-secondary)]">
+        Verify each item and packaging with kitchen staff before leaving:
       </p>
 
       <div className="space-y-2">
         {items.map((item) => {
           const id = item.id || item.menu_item_id;
           const isChecked = !!checkedItems[id];
-          const rawPrice = item.price || 9.99;
-          const price = rawPrice < 50 ? Math.round(rawPrice * 18) : rawPrice;
+          const price = Number(item.price || 0);
 
           return (
             <div
@@ -55,31 +54,29 @@ export const OrderItemChecklist = ({ items = [], onAllCheckedChange }) => {
               onClick={() => toggleItem(id)}
               className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition select-none ${
                 isChecked
-                  ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-200'
-                  : 'bg-[#141926] border-dark-700 text-gray-300 hover:border-dark-600'
+                  ? 'bg-[var(--accent-teal-soft)] border-teal-300 text-[var(--accent-teal-text)]'
+                  : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
               }`}
             >
               <div className="flex items-center space-x-3">
                 {isChecked ? (
-                  <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckSquare className="w-4 h-4 text-[var(--accent-teal)] shrink-0" />
                 ) : (
-                  <Square className="w-4 h-4 text-gray-500 shrink-0" />
+                  <Square className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 )}
                 <div>
-                  <div className="text-xs font-bold text-white flex items-center space-x-2">
+                  <div className="text-xs font-bold text-[var(--text-primary)] flex items-center space-x-2">
                     <VegNonVegBadge itemName={item.name} size="xs" />
                     <span>
                       {item.quantity}x {item.name}
                     </span>
                   </div>
                   {item.special_notes && (
-                    <div className="text-[11px] text-amber-400/90 italic mt-0.5">
-                      Note: {item.special_notes}
-                    </div>
+                    <div className="text-[11px] text-amber-800 italic mt-0.5">Note: {item.special_notes}</div>
                   )}
                 </div>
               </div>
-              <span className="text-xs font-mono font-bold text-gray-400">
+              <span className="text-xs font-mono font-bold text-[var(--text-secondary)]">
                 {formatCurrency(price * (item.quantity || 1))}
               </span>
             </div>
@@ -89,4 +86,3 @@ export const OrderItemChecklist = ({ items = [], onAllCheckedChange }) => {
     </div>
   );
 };
-

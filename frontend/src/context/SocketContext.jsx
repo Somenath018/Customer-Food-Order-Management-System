@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 import { sound } from '../utils/audio';
@@ -6,64 +6,65 @@ import { sound } from '../utils/audio';
 const SocketContext = createContext(null);
 
 export const SocketProvider = ({ children }) => {
-  const { user } = useAuth();
+  const { user, driver, token } = useAuth();
   const [socket, setSocket] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState(null);
+  const [incomingAlert, setIncomingAlert] = useState(null);
   const registeredRooms = useRef(new Set());
 
+  const clearAlert = useCallback(() => {
+    setIncomingAlert(null);
+  }, []);
+
   useEffect(() => {
-    // Connect to backend Socket.io
-    const socketInstance = io(window.location.origin, {
+    if (!token || !user) {
+      setIsConnected(false);
+      setSocket(null);
+      registeredRooms.current.clear();
+      return;
+    }
+
+    const socketOrigin = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+    const socketInstance = io(socketOrigin, {
+      auth: { token },
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 10,
       reconnectionDelay: 2000
     });
 
     socketInstance.on('connect', () => {
-      console.log('🔌 Connected to Foodie Central Socket server:', socketInstance.id);
       setIsConnected(true);
-
-      // Re-join any previously registered rooms
       registeredRooms.current.forEach((room) => {
         socketInstance.emit('join', room);
       });
     });
 
     socketInstance.on('disconnect', () => {
-      console.log('❌ Disconnected from Socket server');
       setIsConnected(false);
     });
 
-    // Global order status change listener
     socketInstance.on('order:status_changed', (data) => {
-      console.log('📡 [order:status_changed]:', data);
       setLastEvent({ type: 'order:status_changed', data, timestamp: Date.now() });
       sound.playSuccessChime();
     });
 
-    // New order alert for kitchen / admin
     socketInstance.on('order:created', (data) => {
-      console.log('📡 [order:created]:', data);
       setLastEvent({ type: 'order:created', data, timestamp: Date.now() });
       sound.playKitchenAlert();
     });
 
-    // Delivery assigned
     socketInstance.on('delivery:assigned', (data) => {
-      console.log('📡 [delivery:assigned]:', data);
       setLastEvent({ type: 'delivery:assigned', data, timestamp: Date.now() });
     });
 
-    // Delivery GPS location update
     socketInstance.on('delivery:location_update', (data) => {
       setLastEvent({ type: 'delivery:location_update', data, timestamp: Date.now() });
     });
 
-    // Delivery task ready for driver pool
     socketInstance.on('delivery:task_ready', (data) => {
-      console.log('📡 [delivery:task_ready]:', data);
       setLastEvent({ type: 'delivery:task_ready', data, timestamp: Date.now() });
+      setIncomingAlert(data);
       sound.playKitchenAlert();
     });
 
@@ -71,51 +72,49 @@ export const SocketProvider = ({ children }) => {
 
     return () => {
       socketInstance.disconnect();
+      registeredRooms.current.clear();
     };
-  }, []);
+  }, [token, user?.id]);
 
-  // Join user role room whenever user changes
+  // Join user's authorized role room
   useEffect(() => {
     if (!socket || !user) return;
 
+    let room = null;
     if (user.role === 'customer') {
-      const room = `customer_${user.id}`;
-      socket.emit('join', room);
-      registeredRooms.current.add(room);
-    } else if (user.role === 'restaurant') {
-      // Join general restaurant updates
-      const room = 'restaurant_room';
-      socket.emit('join', room);
-      registeredRooms.current.add(room);
+      room = `customer_${user.id}`;
+    } else if (user.role === 'restaurant' && user.restaurant_id) {
+      room = `restaurant_${user.restaurant_id}`;
     } else if (user.role === 'admin') {
-      const room = 'admin_room';
-      socket.emit('join', room);
-      registeredRooms.current.add(room);
-    } else if (user.role === 'driver') {
-      const room = 'driver_pool';
+      room = 'admin_room';
+    } else if (user.role === 'driver' && driver?.is_approved) {
+      room = 'driver_pool';
+    }
+
+    if (room && !registeredRooms.current.has(room)) {
       socket.emit('join', room);
       registeredRooms.current.add(room);
     }
-  }, [socket, user]);
+  }, [socket, user, driver?.is_approved]);
 
-  const joinRoom = (roomName) => {
+  const joinRoom = useCallback((roomName) => {
     if (socket && roomName) {
       socket.emit('join', roomName);
       registeredRooms.current.add(roomName);
     }
-  };
+  }, [socket]);
 
-  const leaveRoom = (roomName) => {
+  const leaveRoom = useCallback((roomName) => {
     if (socket && roomName) {
       socket.emit('leave', roomName);
       registeredRooms.current.delete(roomName);
     }
-  };
+  }, [socket]);
 
-  const subscribeToOrder = (orderId) => {
+  const subscribeToOrder = useCallback((orderId) => {
     if (!orderId) return;
     joinRoom(`order_${orderId}`);
-  };
+  }, [joinRoom]);
 
   return (
     <SocketContext.Provider
@@ -123,6 +122,8 @@ export const SocketProvider = ({ children }) => {
         socket,
         isConnected,
         lastEvent,
+        incomingAlert,
+        clearAlert,
         joinRoom,
         leaveRoom,
         subscribeToOrder

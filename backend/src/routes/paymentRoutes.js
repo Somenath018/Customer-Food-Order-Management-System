@@ -6,6 +6,6 @@ const router = express.Router();
 
 router.post('/mock-process', authenticate, processMockPayment);
 router.post('/process', authenticate, processMockPayment);
-router.get('/receipt/:identifier', getPaymentReceipt);
+router.get('/receipt/:identifier', authenticate, getPaymentReceipt);
 
 export default router;

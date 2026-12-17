@@ -1,51 +1,43 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import {
-  User,
   Bike,
   ShieldCheck,
   Star,
-  Clock,
-  CheckCircle2,
-  FileCheck,
   Phone,
   Mail,
   LogOut,
-  Sparkles,
   Edit3,
   X,
   Save,
-  Check
+  Check,
+  Clock,
+  MapPin
 } from 'lucide-react';
 import { formatPhone } from '../../../utils/formatters';
 
-export const ProfileView = () => {
+export const ProfileView = ({ completedCount = 0 }) => {
   const { user, driver, updateProfile, logout } = useAuth();
+
+  const riderName = user?.name || driver?.name || 'Delivery Partner';
+  const riderEmail = user?.email || '';
+  const riderPhone = user?.phone || driver?.phone || '';
+  const vehicleType = driver?.vehicle_type || user?.vehicle_type || 'Two-Wheeler';
+  const zoneAddress = user?.address || driver?.address || 'Not set';
+  const ratingDisplay = driver?.rating != null ? Number(driver.rating).toFixed(1) : 'New';
+  const totalTrips = Number(driver?.total_deliveries ?? completedCount ?? 0);
+  const isApproved = Boolean(driver?.is_approved);
 
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
-    name: user?.name || driver?.name || 'Arjun Kumar',
-    phone: user?.phone || driver?.phone || '+91 98765 43210',
-    vehicle_type: driver?.vehicle_type || 'Hero Splendor Plus (Petrol / 125cc)',
-    address: user?.address || 'Koramangala 4th Block, Bengaluru, Karnataka 560034'
+    name: riderName,
+    phone: riderPhone,
+    vehicle_type: vehicleType,
+    address: zoneAddress
   });
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [error, setError] = useState('');
-
-  const riderName = user?.name || driver?.name || 'Arjun Kumar';
-  const riderEmail = user?.email || 'driver@foodsystem.com';
-  const riderPhone = user?.phone || driver?.phone || '+91 98765 43210';
-  const vehicleType = driver?.vehicle_type || formData.vehicle_type;
-  const rating = driver?.rating || 4.92;
-  const totalTrips = driver?.total_deliveries || 384;
-
-  const documents = [
-    { name: 'Aadhaar Card (UIDAI Verified)', status: 'Verified', date: 'UID: •••• 8912' },
-    { name: 'Indian Driving License (MCWG & LMV)', status: 'Verified', date: 'Valid: 2032' },
-    { name: 'Vehicle RC & Pollution Certificate (PUC)', status: 'Verified', date: 'Valid: 2027' },
-    { name: 'Foodie Thermal Bag & Uniform Kit', status: 'Inspected', date: 'Approved' }
-  ];
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -66,7 +58,7 @@ export const ProfileView = () => {
       setTimeout(() => {
         setSaveSuccess(false);
         setIsEditing(false);
-      }, 1200);
+      }, 1000);
     } catch (err) {
       setError(err.message || 'Failed to update rider profile');
     } finally {
@@ -76,151 +68,145 @@ export const ProfileView = () => {
 
   return (
     <div className="space-y-4">
-      {/* Profile Header Card */}
-      <div className="bg-[#121622] border border-dark-700 rounded-3xl p-5 sm:p-6 shadow-xl relative overflow-hidden">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl p-5 sm:p-6 shadow-xs relative overflow-hidden">
         <div className="flex flex-col sm:flex-row items-center sm:items-start space-y-4 sm:space-y-0 sm:space-x-5 text-center sm:text-left">
-          {/* Avatar */}
           <div className="relative">
             <img
-              src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80"
+              src={
+                user?.avatar_url ||
+                'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80'
+              }
               alt={riderName}
-              className="w-24 h-24 rounded-2xl object-cover border-2 border-[#FF5200] shadow-xl shadow-orange-500/20"
+              className="w-24 h-24 rounded-2xl object-cover border-2 border-[var(--brand-primary)] shadow-sm"
             />
-            <span className="absolute -bottom-1 -right-1 bg-[#FF5200] text-white p-1 rounded-full border-2 border-dark-800 shadow">
-              <ShieldCheck className="w-4 h-4" />
+            <span
+              className={`absolute -bottom-1 -right-1 text-white p-1 rounded-full border-2 border-white shadow ${
+                isApproved ? 'bg-[var(--accent-teal)]' : 'bg-amber-600'
+              }`}
+            >
+              {isApproved ? <ShieldCheck className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
             </span>
           </div>
 
-          {/* Details */}
           <div className="space-y-1.5 flex-1">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center justify-center sm:justify-start space-x-2">
-                <h3 className="text-xl font-extrabold text-white">{riderName}</h3>
-                <span className="text-sm">🇮🇳</span>
-                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-500/20 text-[#ff7332] border border-[#FF5200]/40">
-                  <Sparkles className="w-3 h-3 text-[#FF5200]" />
-                  <span>Foodie Super Star</span>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <h3 className="text-xl font-extrabold text-[var(--text-primary)]">{riderName}</h3>
+                <span
+                  className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                    isApproved
+                      ? 'bg-[var(--accent-teal-soft)] text-[var(--accent-teal-text)] border-teal-200'
+                      : 'bg-amber-50 text-amber-900 border-amber-300'
+                  }`}
+                >
+                  <span>{isApproved ? 'Approved Partner' : 'Pending Approval'}</span>
                 </span>
               </div>
 
-              {/* Edit Profile Trigger */}
               <button
+                type="button"
                 onClick={() => {
                   setFormData({
                     name: riderName,
                     phone: riderPhone,
                     vehicle_type: vehicleType,
-                    address: user?.address || 'Koramangala 4th Block, Bengaluru, Karnataka'
+                    address: zoneAddress
                   });
                   setIsEditing(true);
                 }}
-                className="flex items-center justify-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#FF5200]/20 hover:bg-[#FF5200]/30 text-[#ff7332] border border-[#FF5200]/40 text-xs font-bold transition cursor-pointer mx-auto sm:mx-0"
+                className="flex items-center justify-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[var(--brand-soft)] hover:bg-orange-100 text-[var(--brand-primary)] border border-[var(--brand-border)] text-xs font-bold transition cursor-pointer mx-auto sm:mx-0"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>Edit Profile</span>
               </button>
             </div>
 
-            <div className="space-y-1 text-xs text-gray-400 pt-1">
-              <p className="flex items-center justify-center sm:justify-start space-x-1.5">
-                <Mail className="w-3.5 h-3.5 text-gray-500" />
-                <span>{riderEmail}</span>
-              </p>
+            <div className="space-y-1 text-xs text-[var(--text-secondary)] pt-1">
+              {riderEmail && (
+                <p className="flex items-center justify-center sm:justify-start space-x-1.5">
+                  <Mail className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                  <span>{riderEmail}</span>
+                </p>
+              )}
               <p className="flex items-center justify-center sm:justify-start space-x-1.5 font-mono">
-                <Phone className="w-3.5 h-3.5 text-gray-500" />
-                <span>{formatPhone(riderPhone)}</span>
+                <Phone className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                <span>{riderPhone ? formatPhone(riderPhone) : 'No phone number added'}</span>
+              </p>
+              <p className="flex items-center justify-center sm:justify-start space-x-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                <span>Zone: {zoneAddress}</span>
               </p>
             </div>
           </div>
         </div>
 
-        {/* Key Performance Indicators */}
-        <div className="grid grid-cols-3 gap-2 mt-6 pt-5 border-t border-dark-700/80 text-center">
-          <div className="p-2 bg-dark-900/60 rounded-xl border border-dark-700/60">
-            <div className="flex items-center justify-center space-x-1 text-amber-400 font-extrabold text-base">
-              <Star className="w-4 h-4 fill-amber-400" />
-              <span>{rating}</span>
+        <div className="grid grid-cols-3 gap-2 mt-6 pt-5 border-t border-[var(--border-subtle)] text-center">
+          <div className="p-2.5 bg-[var(--bg-subtle)] rounded-xl border border-[var(--border-subtle)]">
+            <div className="flex items-center justify-center space-x-1 text-amber-700 font-extrabold text-base">
+              <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+              <span>{ratingDisplay}</span>
             </div>
-            <div className="text-[10px] text-gray-400 uppercase font-medium mt-0.5">Rating</div>
+            <div className="text-[10px] text-[var(--text-muted)] uppercase font-medium mt-0.5">Rating</div>
           </div>
 
-          <div className="p-2 bg-dark-900/60 rounded-xl border border-dark-700/60">
-            <div className="text-emerald-400 font-extrabold text-base">98.4%</div>
-            <div className="text-[10px] text-gray-400 uppercase font-medium mt-0.5">On-Time</div>
+          <div className="p-2.5 bg-[var(--bg-subtle)] rounded-xl border border-[var(--border-subtle)]">
+            <div className="text-[var(--accent-teal-text)] font-extrabold text-base">
+              {isApproved ? 'Verified' : 'Pending'}
+            </div>
+            <div className="text-[10px] text-[var(--text-muted)] uppercase font-medium mt-0.5">Account Status</div>
           </div>
 
-          <div className="p-2 bg-dark-900/60 rounded-xl border border-dark-700/60">
-            <div className="text-blue-400 font-extrabold text-base">{totalTrips}</div>
-            <div className="text-[10px] text-gray-400 uppercase font-medium mt-0.5">Total Trips</div>
+          <div className="p-2.5 bg-[var(--bg-subtle)] rounded-xl border border-[var(--border-subtle)]">
+            <div className="text-[var(--text-primary)] font-extrabold text-base">{totalTrips}</div>
+            <div className="text-[10px] text-[var(--text-muted)] uppercase font-medium mt-0.5">Total Trips</div>
           </div>
         </div>
       </div>
 
-      {/* Vehicle Info */}
-      <div className="bg-dark-800 border border-dark-700 rounded-2xl p-4 sm:p-5 shadow space-y-3">
-        <h4 className="font-bold text-sm text-white flex items-center space-x-2">
-          <Bike className="w-4 h-4 text-rider-400" />
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+        <h4 className="font-bold text-sm text-[var(--text-primary)] flex items-center space-x-2">
+          <Bike className="w-4 h-4 text-[var(--brand-primary)]" />
           <span>Registered Delivery Vehicle</span>
         </h4>
-        <div className="p-3 rounded-xl bg-dark-900/60 border border-dark-700 flex items-center justify-between text-xs">
+        <div className="p-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] flex items-center justify-between text-xs">
           <div>
-            <div className="font-bold text-white">{vehicleType}</div>
-            <div className="text-gray-400 text-[11px] mt-0.5">Reg Plate: KA-01-EQ-5489 (Bengaluru Central RTO)</div>
+            <div className="font-bold text-[var(--text-primary)]">{vehicleType}</div>
+            <div className="text-[var(--text-muted)] text-[11px] mt-0.5">Hub / Zone: {zoneAddress}</div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold text-[11px]">
-            ACTIVE
+          <span
+            className={`px-2.5 py-1 rounded-full border font-bold text-[11px] ${
+              isApproved
+                ? 'bg-[var(--accent-teal-soft)] text-[var(--accent-teal-text)] border-teal-200'
+                : 'bg-amber-50 text-amber-900 border-amber-300'
+            }`}
+          >
+            {isApproved ? 'ACTIVE' : 'PENDING'}
           </span>
         </div>
       </div>
 
-      {/* Verified Partner Documents */}
-      <div className="bg-dark-800 border border-dark-700 rounded-2xl p-4 sm:p-5 shadow space-y-3">
-        <h4 className="font-bold text-sm text-white flex items-center space-x-2">
-          <FileCheck className="w-4 h-4 text-rider-400" />
-          <span>Compliance & Verified Documents</span>
-        </h4>
-        <div className="space-y-2">
-          {documents.map((doc, i) => (
-            <div
-              key={i}
-              className="p-2.5 rounded-xl bg-dark-900/60 border border-dark-700/80 flex items-center justify-between text-xs"
-            >
-              <div className="flex items-center space-x-2 text-gray-300">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>{doc.name}</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <span className="text-[10px] text-gray-500">{doc.date}</span>
-                <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 font-bold text-[10px]">
-                  {doc.status}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Logout Button */}
       <button
+        type="button"
         onClick={logout}
-        className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-rose-600/15 hover:bg-rose-600/25 text-rose-400 border border-rose-500/30 font-bold text-xs transition cursor-pointer"
+        className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition cursor-pointer"
       >
         <LogOut className="w-4 h-4" />
         <span>Sign Out from Rider Portal</span>
       </button>
 
-      {/* EDIT PROFILE MODAL */}
       {isEditing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#121622] border border-dark-700 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl flex flex-col">
-            <div className="p-5 border-b border-dark-700 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/65 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl max-w-md w-full overflow-hidden shadow-2xl flex flex-col">
+            <div className="p-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-subtle)]">
               <div>
-                <h3 className="text-base font-extrabold text-white">Edit Partner Profile</h3>
-                <p className="text-xs text-gray-400">Update your rider contact and vehicle info</p>
+                <h3 className="text-base font-extrabold text-[var(--text-primary)]">Edit Partner Profile</h3>
+                <p className="text-xs text-[var(--text-secondary)]">Update your rider contact and vehicle info</p>
               </div>
               <button
+                type="button"
                 onClick={() => setIsEditing(false)}
-                className="p-1.5 rounded-xl text-gray-400 hover:text-white hover:bg-dark-700 transition cursor-pointer"
+                aria-label="Close modal"
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-stone-200 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -228,20 +214,20 @@ export const ProfileView = () => {
 
             <form onSubmit={handleSave} className="p-5 space-y-4">
               {saveSuccess && (
-                <div className="p-3 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-bold flex items-center space-x-2">
+                <div className="p-3 rounded-2xl bg-[var(--accent-teal-soft)] border border-teal-200 text-[var(--accent-teal-text)] text-xs font-bold flex items-center space-x-2">
                   <Check className="w-4 h-4" />
-                  <span>Profile updated successfully in Central Fleet!</span>
+                  <span>Profile updated successfully!</span>
                 </div>
               )}
 
               {error && (
-                <div className="p-3 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-400 text-xs font-bold">
+                <div role="alert" className="p-3 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold">
                   {error}
                 </div>
               )}
 
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block mb-1">
                   Full Name
                 </label>
                 <input
@@ -249,12 +235,12 @@ export const ProfileView = () => {
                   required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2.5 bg-dark-900 rounded-2xl border border-dark-700 text-white text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                  className="w-full px-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-[var(--text-primary)] text-xs focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block mb-1">
                   Phone Number
                 </label>
                 <input
@@ -262,33 +248,33 @@ export const ProfileView = () => {
                   required
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full px-3 py-2.5 bg-dark-900 rounded-2xl border border-dark-700 text-white text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                  className="w-full px-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-[var(--text-primary)] text-xs focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block mb-1">
                   Registered Vehicle Model
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Hero Splendor, Honda Activa, Ather 450X"
+                  placeholder="e.g. Honda Activa, Electric Bike"
                   value={formData.vehicle_type}
                   onChange={(e) => setFormData({ ...formData, vehicle_type: e.target.value })}
-                  className="w-full px-3 py-2.5 bg-dark-900 rounded-2xl border border-dark-700 text-white text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                  className="w-full px-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-[var(--text-primary)] text-xs focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
-                  Primary Delivery Hub Address
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block mb-1">
+                  Primary Delivery Hub / Zone
                 </label>
                 <textarea
                   rows={2}
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  className="w-full px-3 py-2 bg-dark-900 rounded-2xl border border-dark-700 text-white text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                  className="w-full px-3 py-2 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-[var(--text-primary)] text-xs focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                 />
               </div>
 
@@ -296,14 +282,14 @@ export const ProfileView = () => {
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="flex-1 py-2.5 rounded-2xl border border-dark-700 text-gray-300 hover:bg-dark-800 text-xs font-bold transition cursor-pointer"
+                  className="flex-1 py-2.5 rounded-2xl border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] text-xs font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-[#FF5200] to-[#E23744] hover:brightness-110 text-white font-black text-xs transition shadow-lg shadow-orange-500/25 flex items-center justify-center space-x-1.5 cursor-pointer"
+                  className="brand-cta flex-1 py-2.5 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-black text-xs transition shadow-sm flex items-center justify-center space-x-1.5 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>{saving ? 'Saving...' : 'Save Changes'}</span>
@@ -316,4 +302,3 @@ export const ProfileView = () => {
     </div>
   );
 };
-

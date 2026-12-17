@@ -1,35 +1,77 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../api/client';
 import { useCart } from '../../context/CartContext';
-import { Plus, Check, Star, Clock, Sparkles, Utensils } from 'lucide-react';
+import { Plus, Check, Star, AlertCircle, RefreshCw } from 'lucide-react';
 
-export const CategoryDishesSection = ({ selectedCategory, onSelectRestaurant }) => {
+export const CategoryDishesSection = ({
+  selectedCategory,
+  searchQuery = '',
+  pureVeg = false,
+  onlyOpen = false,
+  ratingFilter = false,
+  fastDelivery = false,
+  onSelectRestaurant,
+  onResultsChange
+}) => {
   const [dishes, setDishes] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [addedIds, setAddedIds] = useState(new Set());
   const { addToCart } = useCart();
 
-  useEffect(() => {
-    let isMounted = true;
+  const fetchDishes = useCallback((signal) => {
     setLoading(true);
+    setError('');
+    if (onResultsChange) {
+      onResultsChange({ count: 0, loading: true });
+    }
 
-    api.getDishes({ category: selectedCategory })
+    return api
+      .getDishes(
+        {
+          category: selectedCategory,
+          search: searchQuery,
+          onlyVeg: pureVeg,
+          onlyOpen
+        },
+        signal ? { signal } : {}
+      )
       .then((res) => {
-        if (isMounted && res && res.dishes) {
-          setDishes(res.dishes);
+        if (res && res.dishes) {
+          const filtered = res.dishes.filter((d) => {
+            if (ratingFilter && Number(d.restaurant_rating || 0) < 4.0) return false;
+            if (fastDelivery && Number(d.delivery_time_mins || 999) > 30) return false;
+            return true;
+          });
+          setDishes(filtered);
+          if (onResultsChange) {
+            onResultsChange({ count: filtered.length, loading: false });
+          }
         }
       })
       .catch((err) => {
-        console.warn('Error fetching category dishes:', err);
+        if (err.name === 'AbortError') return;
+        setDishes([]);
+        setError(err.message || 'Could not load matching dishes.');
+        if (onResultsChange) {
+          onResultsChange({ count: 0, loading: false });
+        }
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       });
+  }, [selectedCategory, searchQuery, pureVeg, onlyOpen, ratingFilter, fastDelivery, onResultsChange]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchDishes(controller.signal);
 
     return () => {
-      isMounted = false;
+      controller.abort();
     };
-  }, [selectedCategory]);
+  }, [fetchDishes]);
 
   const handleAddToCart = (dish) => {
     const restaurantData = {
@@ -52,11 +94,32 @@ export const CategoryDishesSection = ({ selectedCategory, onSelectRestaurant }) 
     }, 1500);
   };
 
+  const trimmedSearch = searchQuery.trim();
+
   if (loading) {
     return (
-      <div className="py-6 flex items-center justify-center space-x-2 text-xs text-slate-500">
-        <div className="w-5 h-5 border-2 border-[#FF5200] border-t-transparent rounded-full animate-spin"></div>
-        <span>Loading popular dishes...</span>
+      <div className="py-6 flex items-center justify-center space-x-2 text-xs text-[var(--text-secondary)]">
+        <div className="w-5 h-5 border-2 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin"></div>
+        <span>{trimmedSearch ? `Searching dishes for "${trimmedSearch}"...` : 'Loading popular dishes...'}</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div role="alert" className="rounded-2xl bg-rose-50 border border-rose-300 px-4 py-3 flex items-center justify-between gap-3 text-xs text-rose-900">
+        <div className="flex items-center space-x-2">
+          <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" aria-hidden="true" />
+          <span>Unable to search dishes right now: {error}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => fetchDishes()}
+          className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-800 font-bold hover:bg-rose-100 cursor-pointer shrink-0"
+        >
+          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Retry</span>
+        </button>
       </div>
     );
   }
@@ -65,10 +128,24 @@ export const CategoryDishesSection = ({ selectedCategory, onSelectRestaurant }) 
     return null;
   }
 
-  const title =
-    selectedCategory === 'All'
+  const categoryLabel =
+    selectedCategory === 'Rolls'
+      ? 'Rolls & Wraps'
+      : selectedCategory === 'Beverages'
+        ? 'Shakes & Chai'
+        : selectedCategory === 'Healthy'
+          ? 'Healthy Bowls'
+          : selectedCategory;
+
+  const title = trimmedSearch
+    ? `Matching Dishes for "${trimmedSearch}"`
+    : selectedCategory === 'All'
       ? 'Trending Dishes You Might Love'
-      : `Popular ${selectedCategory === 'Rolls' ? 'Rolls & Wraps' : selectedCategory === 'Beverages' ? 'Shakes & Chai' : selectedCategory === 'Healthy' ? 'Healthy Bowls' : selectedCategory} Dishes`;
+      : `Popular ${categoryLabel} Dishes`;
+
+  const subtitle = trimmedSearch
+    ? `Showing ${dishes.length} ${pureVeg ? 'veg ' : ''}dish${dishes.length === 1 ? '' : 'es'}${selectedCategory !== 'All' ? ` in ${categoryLabel}` : ''}`
+    : 'Order delicious culinary specialties prepared by top local chefs';
 
   return (
     <div className="space-y-4 pt-2">
@@ -81,7 +158,7 @@ export const CategoryDishesSection = ({ selectedCategory, onSelectRestaurant }) 
             </span>
           </h3>
           <p className="text-xs text-slate-500">
-            Order delicious culinary specialties prepared by top local chefs
+            {subtitle}
           </p>
         </div>
       </div>

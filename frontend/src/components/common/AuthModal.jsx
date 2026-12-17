@@ -8,14 +8,13 @@ import {
   User,
   Phone,
   MapPin,
-  Sparkles,
-  ArrowRight,
   Store,
   Bike,
   Shield,
   AlertCircle,
   LogOut,
-  ChevronDown
+  UtensilsCrossed,
+  Clock
 } from 'lucide-react';
 
 export const AuthModal = ({
@@ -25,13 +24,12 @@ export const AuthModal = ({
   targetRole = null,
   onSuccess
 }) => {
-  const { user, login, register, logout, quickLoginAs, demoUsers } = useAuth();
+  const { user, login, register, registerRestaurant, registerDriver, logout } = useAuth();
   const [isRegister, setIsRegister] = useState(initialMode === 'register');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [showDemoList, setShowDemoList] = useState(false);
 
-  // Form states
+  // Account & partner onboarding states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -39,13 +37,21 @@ export const AuthModal = ({
   const [address, setAddress] = useState('');
   const [selectedRole, setSelectedRole] = useState(targetRole || 'customer');
 
+  // Restaurant partner onboarding fields
+  const [restaurantName, setRestaurantName] = useState('');
+  const [cuisine, setCuisine] = useState('');
+  const [restaurantDesc, setRestaurantDesc] = useState('');
+
+  // Delivery partner onboarding fields
+  const [vehicleType, setVehicleType] = useState('Motorcycle / Scooter');
+
   useEffect(() => {
     setIsRegister(initialMode === 'register');
     setError('');
   }, [initialMode, isOpen]);
 
   useEffect(() => {
-    if (targetRole) {
+    if (targetRole && ['customer', 'restaurant', 'driver', 'admin'].includes(targetRole)) {
       setSelectedRole(targetRole);
     } else {
       setSelectedRole('customer');
@@ -67,20 +73,49 @@ export const AuthModal = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (isRegister && password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+
     setLoading(true);
 
     try {
       let resultUser = null;
       if (isRegister) {
-        const res = await register({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-          role: selectedRole,
-          phone: phone.trim(),
-          address: address.trim()
-        });
-        resultUser = res.user;
+        if (selectedRole === 'restaurant') {
+          const res = await registerRestaurant({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            phone: phone.trim(),
+            restaurantName: restaurantName.trim(),
+            cuisine: cuisine.trim() || 'Multi-Cuisine',
+            address: address.trim(),
+            description: restaurantDesc.trim()
+          });
+          resultUser = res.user;
+        } else if (selectedRole === 'driver') {
+          const res = await registerDriver({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            phone: phone.trim(),
+            vehicle_type: vehicleType.trim() || 'Motorcycle / Scooter',
+            address: address.trim()
+          });
+          resultUser = res.user;
+        } else {
+          const res = await register({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            phone: phone.trim(),
+            address: address.trim()
+          });
+          resultUser = res.user;
+        }
       } else {
         const res = await login(email.trim(), password);
         resultUser = res.user;
@@ -97,22 +132,6 @@ export const AuthModal = ({
     }
   };
 
-  const handleDemoClick = async (roleKey) => {
-    setError('');
-    setLoading(true);
-    try {
-      const demoUser = await quickLoginAs(roleKey);
-      if (onSuccess) {
-        onSuccess(demoUser);
-      }
-      onClose();
-    } catch (err) {
-      setError(err.message || 'Demo login failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSwitchAccount = () => {
     logout();
     setError('');
@@ -120,15 +139,31 @@ export const AuthModal = ({
     setPassword('');
   };
 
+  const registrationOptions =
+    targetRole === 'admin'
+      ? [{ id: 'customer', label: 'Customer' }]
+      : [
+          { id: 'customer', label: 'Customer' },
+          { id: 'restaurant', label: 'Restaurant' },
+          { id: 'driver', label: 'Delivery Rider' }
+        ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-100 flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C1917]/65 backdrop-blur-sm animate-in fade-in duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        className="bg-[var(--bg-surface)] rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-[var(--border-subtle)] flex flex-col max-h-[92vh]"
+      >
         {/* Header */}
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-orange-50/70 via-white to-orange-50/40">
+        <div className="p-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--brand-soft)]/70">
           <FoodieLogo size="sm" />
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+            aria-label="Close authentication modal"
+            className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -136,35 +171,33 @@ export const AuthModal = ({
 
         {/* Body */}
         <div className="p-6 overflow-y-auto space-y-4 flex-1">
-          {/* Target Role Notification Banner */}
           {targetRole && (
-            <div className="p-3 rounded-2xl bg-gradient-to-r from-orange-500/10 to-amber-500/10 border border-orange-200 text-xs text-orange-950 font-medium flex items-center space-x-2.5">
-              <span className="p-1.5 rounded-xl bg-orange-500 text-white shrink-0">
+            <div className="p-3 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand-border)] text-xs text-[var(--text-primary)] font-medium flex items-center space-x-2.5">
+              <span className="p-1.5 rounded-xl bg-[var(--brand-primary)] text-white shrink-0">
                 {targetRole === 'restaurant' && <Store className="w-4 h-4" />}
                 {targetRole === 'driver' && <Bike className="w-4 h-4" />}
                 {targetRole === 'admin' && <Shield className="w-4 h-4" />}
                 {targetRole === 'customer' && <User className="w-4 h-4" />}
               </span>
               <div>
-                <span className="font-extrabold text-orange-900 block">
-                  {roleLabels[targetRole]} Authentication
+                <span className="font-extrabold text-[var(--brand-primary)] block">
+                  {roleLabels[targetRole]} Portal
                 </span>
-                <span className="text-[11px] text-slate-600">
-                  Please sign in or create an account to access this role dashboard.
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  {targetRole === 'admin'
+                    ? 'Sign in with an existing platform administrator account.'
+                    : 'Sign in or complete partner/customer onboarding below.'}
                 </span>
               </div>
             </div>
           )}
 
-          {/* Account mismatch prompt */}
           {isRoleMismatch ? (
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 space-y-3">
               <div className="flex items-start space-x-2.5">
-                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div className="text-xs text-slate-700">
-                  <p className="font-bold text-amber-900">
-                    Different Account Active
-                  </p>
+                <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div className="text-xs text-[var(--text-secondary)]">
+                  <p className="font-bold text-amber-950">Different Account Active</p>
                   <p className="mt-1">
                     You are currently signed in as <strong>{user.name}</strong> ({roleLabels[user.role] || user.role}).
                     To open the <strong>{roleLabels[targetRole]}</strong> portal, please sign in with a {roleLabels[targetRole]} account.
@@ -175,15 +208,15 @@ export const AuthModal = ({
                 <button
                   type="button"
                   onClick={handleSwitchAccount}
-                  className="px-4 py-2 rounded-xl bg-[#FF5200] text-white font-extrabold text-xs hover:brightness-105 transition cursor-pointer flex items-center space-x-1.5 shadow-sm"
+                  className="px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-extrabold text-xs transition cursor-pointer flex items-center space-x-1.5 shadow-sm"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign In with {roleLabels[targetRole]}</span>
+                  <span>Switch Account</span>
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-white border border-[var(--border-strong)] text-[var(--text-primary)] font-bold text-xs hover:bg-[var(--bg-subtle)] transition cursor-pointer"
                 >
                   Stay as {user.name}
                 </button>
@@ -192,46 +225,48 @@ export const AuthModal = ({
           ) : (
             <>
               <div>
-                <h2 className="text-xl font-black text-slate-900">
-                  {isRegister ? 'Create Foodie Account' : 'Sign in to Foodie'}
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h2 id="auth-modal-title" className="text-xl font-black text-[var(--text-primary)]">
                   {isRegister
-                    ? 'Enter your details to create a personal account'
-                    : 'Access your profile, active orders, and personalized features'}
+                    ? selectedRole === 'restaurant'
+                      ? 'Onboard Your Restaurant'
+                      : selectedRole === 'driver'
+                      ? 'Apply as Delivery Partner'
+                      : 'Create Customer Account'
+                    : 'Sign in to Foodie'}
+                </h2>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  {isRegister
+                    ? selectedRole === 'customer'
+                      ? 'Create your personal ordering account'
+                      : 'New partner accounts receive an isolated dashboard and require admin approval before going live.'
+                    : 'Access your orders, dashboard, and saved profile'}
                 </p>
               </div>
 
               {error && (
-                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold flex items-start space-x-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div role="alert" className="p-3 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold flex items-start space-x-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
                   <span>{error}</span>
                 </div>
               )}
 
-              {/* Main Auth Form */}
               <form onSubmit={handleSubmit} className="space-y-3 pt-1">
                 {isRegister && (
                   <>
-                    {/* Role Picker for Registration */}
                     <div>
-                      <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block mb-1">
-                        Register As
-                      </label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { id: 'customer', label: 'Customer' },
-                          { id: 'restaurant', label: 'Restaurant' },
-                          { id: 'driver', label: 'Delivery Rider' }
-                        ].map((r) => (
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] block mb-1">
+                        Account Type
+                      </span>
+                      <div className={`grid gap-2 ${registrationOptions.length === 3 ? 'grid-cols-3' : 'grid-cols-1'}`}>
+                        {registrationOptions.map((r) => (
                           <button
                             type="button"
                             key={r.id}
                             onClick={() => setSelectedRole(r.id)}
                             className={`py-2 px-2 rounded-xl text-xs font-bold transition cursor-pointer border ${
                               selectedRole === r.id
-                                ? 'bg-[#FF5200] text-white border-[#FF5200] shadow-sm'
-                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                                ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm'
+                                : 'bg-white border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
                             }`}
                           >
                             {r.label}
@@ -240,103 +275,176 @@ export const AuthModal = ({
                       </div>
                     </div>
 
+                    {(selectedRole === 'restaurant' || selectedRole === 'driver') && (
+                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start space-x-2">
+                        <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                        <span>
+                          {selectedRole === 'restaurant'
+                            ? 'Creates a dedicated kitchen profile linked only to your account. Admin approval is required before customers can order.'
+                            : 'Creates a dedicated rider profile with 0 initial trips. Admin approval is required before going On Duty.'}
+                        </span>
+                      </div>
+                    )}
+
                     <div className="relative">
-                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <User className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" aria-hidden="true" />
                       <input
                         type="text"
-                        placeholder="Full Name"
+                        placeholder={selectedRole === 'restaurant' ? 'Owner / Manager Full Name' : 'Full Name'}
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className="w-full pl-10 pr-3 py-2.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                        className="w-full pl-10 pr-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                       />
                     </div>
                   </>
                 )}
 
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <Mail className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" aria-hidden="true" />
                   <input
                     type="email"
                     placeholder="Email Address"
+                    autoComplete="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                    className="w-full pl-10 pr-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                   />
                 </div>
 
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <Lock className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" aria-hidden="true" />
                   <input
                     type="password"
-                    placeholder="Password"
+                    placeholder={isRegister ? 'Password (min. 8 characters)' : 'Password'}
+                    autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    minLength={isRegister ? 8 : undefined}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-10 pr-3 py-2.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                    className="w-full pl-10 pr-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                   />
                 </div>
 
                 {isRegister && (
                   <>
                     <div className="relative">
-                      <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <Phone className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" aria-hidden="true" />
                       <input
                         type="tel"
                         placeholder="Phone Number (e.g. +91 98765 43210)"
+                        required={selectedRole !== 'customer'}
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        className="w-full pl-10 pr-3 py-2.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                        className="w-full pl-10 pr-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                       />
                     </div>
 
+                    {selectedRole === 'restaurant' && (
+                      <>
+                        <div className="relative">
+                          <Store className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" aria-hidden="true" />
+                          <input
+                            type="text"
+                            placeholder="Restaurant Name (e.g. Saffron Bistro)"
+                            required
+                            value={restaurantName}
+                            onChange={(e) => setRestaurantName(e.target.value)}
+                            className="w-full pl-10 pr-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
+                          />
+                        </div>
+
+                        <div className="relative">
+                          <UtensilsCrossed className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" aria-hidden="true" />
+                          <input
+                            type="text"
+                            placeholder="Cuisine Speciality (e.g. North Indian, Biryani)"
+                            required
+                            value={cuisine}
+                            onChange={(e) => setCuisine(e.target.value)}
+                            className="w-full pl-10 pr-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {selectedRole === 'driver' && (
+                      <div className="relative">
+                        <Bike className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" aria-hidden="true" />
+                        <input
+                          type="text"
+                          placeholder="Vehicle Type (e.g. Honda Activa, Electric Bike)"
+                          required
+                          value={vehicleType}
+                          onChange={(e) => setVehicleType(e.target.value)}
+                          className="w-full pl-10 pr-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
+                        />
+                      </div>
+                    )}
+
                     <div className="relative">
-                      <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <MapPin className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3" aria-hidden="true" />
                       <input
                         type="text"
+                        required={selectedRole === 'restaurant'}
                         placeholder={
                           selectedRole === 'restaurant'
-                            ? 'Restaurant Kitchen Address'
+                            ? 'Kitchen Street Address & Area'
                             : selectedRole === 'driver'
-                            ? 'Rider Preferred Delivery Hub'
+                            ? 'Preferred Delivery Hub / Zone'
                             : 'Delivery Address / Area'
                         }
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
-                        className="w-full pl-10 pr-3 py-2.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
+                        className="w-full pl-10 pr-3 py-2.5 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
                       />
                     </div>
+
+                    {selectedRole === 'restaurant' && (
+                      <textarea
+                        rows={2}
+                        placeholder="Short kitchen description (optional)"
+                        value={restaurantDesc}
+                        onChange={(e) => setRestaurantDesc(e.target.value)}
+                        className="w-full px-3 py-2 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:bg-white focus:border-[var(--brand-primary)] outline-none"
+                      />
+                    )}
                   </>
                 )}
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#FF5200] via-[#FF6A1A] to-[#E23744] hover:brightness-105 text-white font-extrabold text-xs transition shadow-lg shadow-orange-500/25 cursor-pointer mt-3"
+                  className="brand-cta w-full py-3 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] disabled:opacity-60 text-white font-extrabold text-xs transition shadow-md cursor-pointer mt-3"
                 >
                   {loading
                     ? 'Authenticating...'
                     : isRegister
-                    ? `Create ${roleLabels[selectedRole] || 'Customer'} Account`
-                    : `Sign In to Foodie`}
+                    ? selectedRole === 'restaurant'
+                      ? 'Submit Restaurant Onboarding'
+                      : selectedRole === 'driver'
+                      ? 'Submit Driver Application'
+                      : 'Create Customer Account'
+                    : 'Sign In to Foodie'}
                 </button>
               </form>
 
-              {/* Mode Toggle */}
-              <div className="text-center pt-2 text-xs text-slate-600">
-                {isRegister ? 'Already have an account?' : "Don't have an account?"}{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsRegister(!isRegister);
-                    setError('');
-                  }}
-                  className="font-bold text-[#FF5200] hover:underline cursor-pointer"
-                >
-                  {isRegister ? 'Sign In' : 'Sign Up'}
-                </button>
-              </div>
+              {targetRole !== 'admin' && (
+                <div className="text-center pt-2 text-xs text-[var(--text-secondary)]">
+                  {isRegister ? 'Already have an account?' : "Don't have an account?"}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRegister(!isRegister);
+                      setError('');
+                    }}
+                    className="font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                  >
+                    {isRegister ? 'Sign In' : 'Sign Up / Partner Onboarding'}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>

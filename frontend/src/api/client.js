@@ -1,4 +1,4 @@
-const API_BASE_URL = '/api';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 
 class ApiClient {
   constructor() {
@@ -43,7 +43,9 @@ class ApiClient {
 
       return data;
     } catch (error) {
-      console.error(`API Error [${endpoint}]:`, error);
+      if (error.name !== 'AbortError') {
+        console.error(`API Error [${endpoint}]:`, error);
+      }
       throw error;
     }
   }
@@ -70,6 +72,20 @@ class ApiClient {
     });
   }
 
+  registerRestaurant(partnerData) {
+    return this.request('/auth/register-restaurant', {
+      method: 'POST',
+      body: partnerData
+    });
+  }
+
+  registerDriver(driverData) {
+    return this.request('/auth/register-driver', {
+      method: 'POST',
+      body: driverData
+    });
+  }
+
   getMe() {
     return this.request('/auth/me');
   }
@@ -86,23 +102,27 @@ class ApiClient {
   }
 
   // --- Restaurant Endpoints ---
-  getRestaurants(params = {}) {
+  getRestaurants(params = {}, requestOptions = {}) {
     const searchParams = new URLSearchParams();
     if (params.cuisine && params.cuisine !== 'All') searchParams.append('cuisine', params.cuisine);
-    if (params.search) searchParams.append('search', params.search);
+    const trimmedSearch = typeof params.search === 'string' ? params.search.trim() : '';
+    if (trimmedSearch) searchParams.append('search', trimmedSearch);
     if (params.onlyOpen) searchParams.append('onlyOpen', 'true');
+    if (params.onlyVeg) searchParams.append('onlyVeg', 'true');
     const queryString = searchParams.toString();
-    return this.request(`/restaurants${queryString ? `?${queryString}` : ''}`);
+    return this.request(`/restaurants${queryString ? `?${queryString}` : ''}`, requestOptions);
   }
 
-  getDishes(params = {}) {
+  getDishes(params = {}, requestOptions = {}) {
     const searchParams = new URLSearchParams();
     if (params.category && params.category !== 'All') searchParams.append('category', params.category);
     if (params.cuisine && params.cuisine !== 'All') searchParams.append('cuisine', params.cuisine);
-    if (params.search) searchParams.append('search', params.search);
+    const trimmedSearch = typeof params.search === 'string' ? params.search.trim() : '';
+    if (trimmedSearch) searchParams.append('search', trimmedSearch);
     if (params.onlyVeg) searchParams.append('onlyVeg', 'true');
+    if (params.onlyOpen) searchParams.append('onlyOpen', 'true');
     const queryString = searchParams.toString();
-    return this.request(`/restaurants/dishes${queryString ? `?${queryString}` : ''}`);
+    return this.request(`/restaurants/dishes${queryString ? `?${queryString}` : ''}`, requestOptions);
   }
 
   getRestaurantById(id) {
@@ -258,6 +278,24 @@ class ApiClient {
 
   getAdminDrivers() {
     return this.request('/admin/drivers');
+  }
+
+  getAdminRestaurants() {
+    return this.request('/admin/restaurants');
+  }
+
+  toggleRestaurantApproval(restaurantId, is_approved) {
+    return this.request(`/admin/restaurants/${restaurantId}/approval`, {
+      method: 'PATCH',
+      body: is_approved !== undefined ? { is_approved } : {}
+    });
+  }
+
+  toggleDriverApproval(driverId, is_approved) {
+    return this.request(`/admin/drivers/${driverId}/approval`, {
+      method: 'PATCH',
+      body: is_approved !== undefined ? { is_approved } : {}
+    });
   }
 
   addDriverAdmin(driverData) {

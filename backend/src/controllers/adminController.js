@@ -19,7 +19,7 @@ export const listAllCustomers = (req, res) => {
       success: true,
       count: customers.length,
       customers,
-      users: customers // alias for backwards compatibility
+      users: customers
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -74,6 +74,27 @@ export const addDeliveryPartnerAdmin = (req, res) => {
   }
 };
 
+export const approveDeliveryPartnerAdmin = (req, res) => {
+  try {
+    const { id } = req.params;
+    const existing = store.getDriverById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Delivery partner not found.' });
+    }
+
+    const nextApproved = req.body?.is_approved !== undefined ? Boolean(req.body.is_approved) : !existing.is_approved;
+    const driver = store.approveDriver(id, nextApproved);
+
+    res.json({
+      success: true,
+      message: `Delivery partner ${driver.name} is now ${driver.is_approved ? 'APPROVED' : 'PENDING'}.`,
+      driver
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export const deleteDeliveryPartnerAdmin = (req, res) => {
   try {
     const { id } = req.params;
@@ -86,6 +107,40 @@ export const deleteDeliveryPartnerAdmin = (req, res) => {
     res.json({
       success: true,
       message: 'Delivery partner deleted successfully.'
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const listAllRestaurantsAdmin = (req, res) => {
+  try {
+    const restaurants = store.getAllRestaurantsAdmin();
+    res.json({
+      success: true,
+      count: restaurants.length,
+      restaurants
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const approveRestaurantAdmin = (req, res) => {
+  try {
+    const { id } = req.params;
+    const existing = store.getRestaurantById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Restaurant not found.' });
+    }
+
+    const nextApproved = req.body?.is_approved !== undefined ? Boolean(req.body.is_approved) : !existing.is_approved;
+    const restaurant = store.approveRestaurant(id, nextApproved);
+
+    res.json({
+      success: true,
+      message: `${restaurant.name} is now ${restaurant.is_approved ? 'APPROVED' : 'PENDING'}.`,
+      restaurant
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

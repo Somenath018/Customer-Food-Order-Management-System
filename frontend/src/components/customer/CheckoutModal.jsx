@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 export const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
-  const { items, restaurant, subtotal, deliveryFee, tax, discount, total, specialInstructions, clearCart } = useCart();
+  const { items, restaurant, subtotal, deliveryFee, tax, discount, total, appliedCoupon, specialInstructions, clearCart } = useCart();
   const { user } = useAuth();
   const { selectedAddress } = useLocation();
 
@@ -29,7 +29,7 @@ export const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
   const [cardExpiry, setCardExpiry] = useState('12/28');
   const [cardCvv, setCardCvv] = useState('890');
-  const [upiId, setUpiId] = useState('priya.sharma@okaxis');
+  const [upiId, setUpiId] = useState('customer@okaxis');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '+91 98765 43210');
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState('');
@@ -42,22 +42,19 @@ export const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
     setIsProcessing(true);
 
     try {
-      // 1. Simulate payment clearance delay (0.8s)
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, 600));
 
-      // 2. Prepare payload matching backend createOrder controller
       const orderPayload = {
         restaurant_id: restaurant.id,
         items: items.map((i) => ({
           menu_item_id: i.id,
-          name: i.name,
-          price: Number(i.price),
           quantity: Number(i.quantity),
           special_notes: i.customizations?.cookingNote || specialInstructions || ''
         })),
         delivery_address: selectedAddress?.address || user?.address || 'Indiranagar, Bengaluru',
         customer_phone: customerPhone,
         special_instructions: specialInstructions || '',
+        coupon_code: appliedCoupon?.code || undefined,
         payment_method: paymentMethod,
         card_number: paymentMethod === 'card' ? cardNumber.replace(/\D/g, '') || '4242' : undefined,
         upi_id: paymentMethod === 'upi' ? upiId : undefined
@@ -134,10 +131,13 @@ export const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
 
           {/* Payment Method Selector */}
           <div className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center space-x-1.5">
-              <Lock className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Select Payment Method (Mock Gateway)</span>
+            <span className="text-xs font-black uppercase tracking-wider text-[var(--text-secondary)] flex items-center space-x-1.5">
+              <Lock className="w-3.5 h-3.5 text-[var(--accent-teal)]" />
+              <span>Select Payment Method (Simulated Demo Gateway)</span>
             </span>
+            <p className="text-[11px] text-[var(--text-secondary)] bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              Simulation notice: No real payment gateway is connected. Selecting Card, UPI, or Net Banking records a simulated test transaction only.
+            </p>
 
             <div className="grid grid-cols-2 gap-2">
               {[
@@ -253,17 +253,17 @@ export const CheckoutModal = ({ isOpen, onClose, onOrderPlaced }) => {
           <button
             type="submit"
             disabled={isProcessing}
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#FF5200] via-[#FF6A1A] to-[#E23744] hover:brightness-105 text-white font-black text-xs uppercase tracking-wider transition shadow-lg shadow-orange-500/25 flex items-center justify-center space-x-2 cursor-pointer"
+            className="brand-cta w-full py-3.5 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-black text-xs uppercase tracking-wider transition shadow-md flex items-center justify-center space-x-2 cursor-pointer"
           >
             {isProcessing ? (
               <>
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                <span>Securing Payment & Dispatching...</span>
+                <span>Simulating Payment &amp; Placing Order...</span>
               </>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                <span>Pay ₹{total.toFixed(2)} & Place Order</span>
+                <span>Simulate ₹{total.toFixed(2)} &amp; Place Order</span>
               </>
             )}
           </button>

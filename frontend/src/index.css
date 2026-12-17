@@ -1,22 +1,77 @@
 @import "tailwindcss";
-@import 'leaflet/dist/leaflet.css';
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --color-brand-primary: #C93B17;
+  --color-brand-hover: #A82E0F;
+  --color-brand-accent: #E04F26;
+  --color-brand-soft: #FFF2EC;
+  --color-brand-border: #FBD4C3;
+  --color-canvas: #FAF7F2;
+  --color-surface: #FFFFFF;
+  --color-subtle: #F3EFE8;
+  --color-espresso: #1C1917;
+  --color-espresso-light: #292524;
+  --color-teal-accent: #0F766E;
+}
 
 @layer base {
   :root {
-    --brand-primary: #FF5200;
-    --brand-hover: #E04800;
-    --brand-light: #FFF2EB;
-    --brand-gradient: linear-gradient(135deg, #FF5200 0%, #FF7A00 50%, #E23744 100%);
+    --bg-canvas: #FAF7F2;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F3EFE8;
+    --bg-dark: #1C1917;
+    --bg-dark-elevated: #292524;
+
+    --text-primary: #1C1917;
+    --text-secondary: #44403C;
+    --text-muted: #78716C;
+
+    --border-subtle: #E7E0D6;
+    --border-strong: #D6CEC2;
+
+    --brand-primary: #C93B17;
+    --brand-hover: #A82E0F;
+    --brand-accent: #E04F26;
+    --brand-soft: #FFF2EC;
+    --brand-border: #FBD4C3;
+    --brand-gradient: linear-gradient(135deg, #C93B17 0%, #E04F26 55%, #B91C1C 100%);
+
+    --accent-teal: #0F766E;
+    --accent-teal-soft: #ECFDF5;
+    --accent-teal-text: #115E59;
+
+    --status-success: #15803D;
+    --status-warning: #B45309;
+    --status-danger: #BE123C;
   }
 
   body {
     margin: 0;
     padding: 0;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .brand-cta {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
   }
 }
 
@@ -56,14 +111,14 @@
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: var(--bg-subtle);
 }
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: var(--border-strong);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: var(--text-muted);
 }
 
 /* Hide scrollbar for category carousels */

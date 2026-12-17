@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../api/client';
+import { matchesSearchQuery } from '../../utils/search';
 import {
   X,
   Store,
@@ -13,7 +14,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 
-export const RestaurantSelectModal = ({ isOpen, onClose, onSuccess }) => {
+export const RestaurantSelectModal = ({ isOpen, onClose, onSuccess, onOpenOnboarding }) => {
   const { restaurantLogin, user } = useAuth();
 
   const [restaurants, setRestaurants] = useState([]);
@@ -23,6 +24,7 @@ export const RestaurantSelectModal = ({ isOpen, onClose, onSuccess }) => {
   const [pin, setPin] = useState('');
   const [loadingAuth, setLoadingAuth] = useState(false);
   const [error, setError] = useState('');
+  const searchInputId = useId();
 
   // Fetch the 10 existing restaurants
   useEffect(() => {
@@ -80,33 +82,34 @@ export const RestaurantSelectModal = ({ isOpen, onClose, onSuccess }) => {
   };
 
   const filteredRestaurants = restaurants.filter((r) =>
-    r.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
-    (r.cuisine && r.cuisine.toLowerCase().includes(searchFilter.toLowerCase()))
+    matchesSearchQuery(searchFilter, [r.name, r.cuisine, r.address, r.description])
   );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl border border-slate-100 flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-orange-50/80 via-white to-amber-50/50">
+        <div className="p-5 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--brand-soft)]/70">
           <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-[#FF5200] text-white flex items-center justify-center shadow-md shadow-orange-500/20">
+            <div className="w-9 h-9 rounded-2xl bg-[var(--brand-primary)] text-white flex items-center justify-center shadow-sm">
               <Store className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-black text-slate-900">
+              <h3 className="text-base font-black text-[var(--text-primary)]">
                 {selectedRestaurant ? 'Restaurant Partner Verification' : 'Select Your Restaurant'}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[var(--text-secondary)]">
                 {selectedRestaurant
-                  ? 'Enter private credentials to open your kitchen console'
-                  : 'Choose from the 10 verified partner kitchens in Foodie'}
+                  ? 'Enter owner PIN or password to open your kitchen console'
+                  : 'Sign in to an existing kitchen or register a new restaurant'}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+            aria-label="Close modal"
+            className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -124,17 +127,62 @@ export const RestaurantSelectModal = ({ isOpen, onClose, onSuccess }) => {
           {/* STEP 1: Select Restaurant */}
           {!selectedRestaurant ? (
             <div className="space-y-3">
+              {onOpenOnboarding && (
+                <div className="p-3 rounded-2xl bg-[var(--brand-soft)] border border-[var(--brand-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Launching a new kitchen on Foodie?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenOnboarding();
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-extrabold text-xs transition cursor-pointer shrink-0"
+                  >
+                    Register New Restaurant
+                  </button>
+                </div>
+              )}
+
               {/* Search Bar */}
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                <input
-                  type="text"
-                  placeholder="Search among 10 existing restaurants..."
-                  value={searchFilter}
-                  onChange={(e) => setSearchFilter(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 rounded-2xl text-xs text-slate-800 placeholder-slate-400 border border-slate-200 focus:bg-white focus:border-[#FF5200] outline-none transition"
-                />
-              </div>
+              <search className="block">
+                <div className="relative">
+                  <label htmlFor={searchInputId} className="sr-only">
+                    Search partner restaurants
+                  </label>
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id={searchInputId}
+                    type="search"
+                    enterKeyHint="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="Search among 10 existing restaurants..."
+                    value={searchFilter}
+                    onChange={(e) => setSearchFilter(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape' && searchFilter) {
+                        e.preventDefault();
+                        setSearchFilter('');
+                      }
+                    }}
+                    className="w-full pl-10 pr-9 py-2.5 bg-slate-50 rounded-2xl text-xs text-slate-800 placeholder-slate-400 border border-slate-200 focus:bg-white focus:border-[#FF5200] outline-none transition [&::-webkit-search-cancel-button]:appearance-none"
+                  />
+                  {searchFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchFilter('')}
+                      aria-label="Clear restaurant search"
+                      className="absolute right-2.5 top-2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </search>
 
               {/* Restaurants Grid */}
               {loadingRestaurants ? (

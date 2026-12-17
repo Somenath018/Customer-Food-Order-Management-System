@@ -3,7 +3,7 @@ import { Sparkles, Clock, Flame, Percent } from 'lucide-react';
 
 export const HeroBanner = ({ onCategoryClick }) => {
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-orange-500 via-[#FF5200] to-rose-600 text-white p-6 sm:p-8 shadow-xl shadow-orange-500/15">
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#B83212] via-[#C93B17] to-[#9A2512] text-white p-6 sm:p-8 shadow-xl shadow-orange-950/15">
       {/* Decorative background shapes */}
       <div className="absolute -right-10 -bottom-10 w-64 h-64 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
       <div className="absolute left-1/3 -top-10 w-48 h-48 rounded-full bg-amber-400/20 blur-xl pointer-events-none"></div>

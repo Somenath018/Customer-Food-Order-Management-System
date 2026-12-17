@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Search, X, AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuth } from './context/AuthContext';
 import { useCart } from './context/CartContext';
 import { api } from './api/client';
@@ -39,6 +40,7 @@ export function AppContent() {
 
   // Search & Filtering
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [pureVeg, setPureVeg] = useState(false);
   const [ratingFilter, setRatingFilter] = useState(false);
@@ -46,13 +48,17 @@ export function AppContent() {
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [sortBy, setSortBy] = useState('relevance');
 
-  // Restaurant Data
+  // Restaurant & Dish Data
   const [restaurants, setRestaurants] = useState([]);
   const [loadingRestaurants, setLoadingRestaurants] = useState(true);
+  const [restaurantsError, setRestaurantsError] = useState('');
+  const [dishResultsMeta, setDishResultsMeta] = useState({ count: 0, loading: false });
+  const restaurantAbortRef = useRef(null);
 
   // Modals state
   const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState('login');
   const [authTargetRole, setAuthTargetRole] = useState(null);
   const [isRestaurantSelectOpen, setIsRestaurantSelectOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -75,28 +81,68 @@ export function AppContent() {
     }
   }, [role]);
 
-  // Fetch restaurants matching selected category/cuisine and search
+  // Debounce search input while clearing immediately
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setDebouncedSearchQuery('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Fetch restaurants matching selected category/cuisine, search, and filters
   const fetchRestaurants = useCallback(async () => {
+    if (restaurantAbortRef.current) {
+      restaurantAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    restaurantAbortRef.current = controller;
+
     try {
       setLoadingRestaurants(true);
-      const res = await api.getRestaurants({
-        cuisine: selectedCategory,
-        search: searchQuery,
-        onlyOpen
-      });
-      if (res && res.restaurants) {
+      setRestaurantsError('');
+      const res = await api.getRestaurants(
+        {
+          cuisine: selectedCategory,
+          search: debouncedSearchQuery,
+          onlyOpen,
+          onlyVeg: pureVeg
+        },
+        { signal: controller.signal }
+      );
+      if (!controller.signal.aborted && res && res.restaurants) {
         setRestaurants(res.restaurants);
       }
     } catch (err) {
+      if (err.name === 'AbortError') return;
       console.error('Error fetching restaurants:', err);
+      if (!controller.signal.aborted) {
+        setRestaurants([]);
+        setRestaurantsError(err.message || 'Unable to connect to the backend API.');
+      }
     } finally {
-      setLoadingRestaurants(false);
+      if (!controller.signal.aborted) {
+        setLoadingRestaurants(false);
+      }
     }
-  }, [selectedCategory, searchQuery, onlyOpen]);
+  }, [selectedCategory, debouncedSearchQuery, onlyOpen, pureVeg]);
 
   useEffect(() => {
     fetchRestaurants();
+    return () => {
+      if (restaurantAbortRef.current) {
+        restaurantAbortRef.current.abort();
+      }
+    };
   }, [fetchRestaurants]);
+
+  const handleDishResultsChange = useCallback((meta) => {
+    setDishResultsMeta(meta);
+  }, []);
 
   // Apply frontend filters & sorting
   const processedRestaurants = restaurants
@@ -152,6 +198,7 @@ export function AppContent() {
         setActiveView('driver');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
+        setAuthInitialMode('login');
         setAuthTargetRole('driver');
         setIsAuthOpen(true);
       }
@@ -163,6 +210,7 @@ export function AppContent() {
         setActiveView('admin');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
+        setAuthInitialMode('login');
         setAuthTargetRole('admin');
         setIsAuthOpen(true);
       }
@@ -181,7 +229,7 @@ export function AppContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex flex-col selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col selection:bg-[var(--brand-primary)] selection:text-white">
       {/* Normal Role Navigation Banner (Customer, Restaurant Partner, Delivery Partner) */}
       <RoleSwitcherBanner
         activeView={activeView}
@@ -197,11 +245,15 @@ export function AppContent() {
           if (v === 'restaurant' || v === 'driver' || v === 'admin') {
             handleRoleSelect(v);
           } else {
+            if (v === 'home') {
+              setSelectedRestaurantId(null);
+            }
             setActiveView(v);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
         }}
         onOpenAuth={() => {
+          setAuthInitialMode('login');
           setAuthTargetRole(null);
           setIsAuthOpen(true);
         }}
@@ -214,8 +266,57 @@ export function AppContent() {
         {/* VIEW 1: CUSTOMER RESTAURANTS & FOOD EXPLORER (DEFAULT) */}
         {activeView === 'home' && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-8 animate-in fade-in duration-200">
-            {/* Hero Promotion Banner */}
-            <HeroBanner onCategoryClick={(cat) => setSelectedCategory(cat)} />
+            {/* Hero Promotion Banner (hidden while actively searching so results appear immediately) */}
+            {!searchQuery.trim() && (
+              <HeroBanner onCategoryClick={(cat) => setSelectedCategory(cat)} />
+            )}
+
+            {/* Active Search Summary Banner */}
+            {searchQuery.trim() && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="bg-white rounded-3xl border border-orange-200/90 shadow-xs px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-9 h-9 rounded-2xl bg-orange-100 text-[#FF5200] flex items-center justify-center shrink-0">
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-black text-slate-900">
+                      Search results for &ldquo;{searchQuery.trim()}&rdquo;
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {loadingRestaurants || dishResultsMeta.loading
+                        ? 'Searching kitchens and dishes...'
+                        : `Found ${dishResultsMeta.count} dish${dishResultsMeta.count === 1 ? '' : 'es'} and ${processedRestaurants.length} kitchen${processedRestaurants.length === 1 ? '' : 's'}`}
+                      {selectedCategory !== 'All' && ` in ${selectedCategory}`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedCategory !== 'All' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory('All')}
+                      className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+                    >
+                      <span>Category: {selectedCategory}</span>
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#FF5200] border border-orange-200 text-xs font-extrabold transition cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Clear search</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Food Categories Horizontal Slider */}
             <CategorySlider
@@ -223,10 +324,16 @@ export function AppContent() {
               onSelectCategory={(cat) => setSelectedCategory(cat)}
             />
 
-            {/* Actual Menu Food Items For Selected Category */}
+            {/* Actual Menu Food Items For Selected Category & Search */}
             <CategoryDishesSection
               selectedCategory={selectedCategory}
+              searchQuery={debouncedSearchQuery}
+              pureVeg={pureVeg}
+              onlyOpen={onlyOpen}
+              ratingFilter={ratingFilter}
+              fastDelivery={fastDelivery}
               onSelectRestaurant={handleOpenRestaurant}
+              onResultsChange={handleDishResultsChange}
             />
 
             {/* Filter and Sort Bar */}
@@ -234,12 +341,14 @@ export function AppContent() {
               <div className="flex items-center justify-between pb-3">
                 <div>
                   <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                    {selectedCategory === 'All'
-                      ? 'Top Restaurant Chains Near You'
-                      : `Top ${selectedCategory === 'Rolls' ? 'Rolls & Wraps' : selectedCategory === 'Beverages' ? 'Shakes & Chai' : selectedCategory === 'Healthy' ? 'Healthy Bowls' : selectedCategory} Kitchens`}
+                    {searchQuery.trim()
+                      ? `Matching Kitchens for "${searchQuery.trim()}"`
+                      : selectedCategory === 'All'
+                        ? 'Top Restaurant Chains Near You'
+                        : `Top ${selectedCategory === 'Rolls' ? 'Rolls & Wraps' : selectedCategory === 'Beverages' ? 'Shakes & Chai' : selectedCategory === 'Healthy' ? 'Healthy Bowls' : selectedCategory} Kitchens`}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Showing {processedRestaurants.length} verified kitchens in Bengaluru
+                    Showing {processedRestaurants.length} {pureVeg ? 'pure veg ' : ''}verified kitchen{processedRestaurants.length === 1 ? '' : 's'} in Bengaluru
                   </p>
                 </div>
               </div>
@@ -259,7 +368,25 @@ export function AppContent() {
             </div>
 
             {/* Restaurant Cards Grid */}
-            {loadingRestaurants ? (
+            {restaurantsError ? (
+              <div role="alert" className="py-12 px-6 text-center bg-rose-50 rounded-3xl border border-rose-300 space-y-3">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                  <AlertCircle className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <h4 className="text-base font-black text-rose-950">Could not load restaurants</h4>
+                <p className="text-xs text-rose-800 max-w-md mx-auto">
+                  {restaurantsError}. Make sure the backend server is running and reachable, then retry.
+                </p>
+                <button
+                  type="button"
+                  onClick={fetchRestaurants}
+                  className="inline-flex items-center space-x-1.5 px-5 py-2 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-extrabold text-xs shadow-sm cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Retry Search</span>
+                </button>
+              </div>
+            ) : loadingRestaurants ? (
               <div className="py-20 flex flex-col items-center justify-center space-y-3">
                 <div className="w-10 h-10 border-4 border-[#FF5200] border-t-transparent rounded-full animate-spin"></div>
                 <span className="text-xs font-bold text-slate-600">Finding delicious restaurants...</span>
@@ -269,23 +396,43 @@ export function AppContent() {
                 <div className="w-14 h-14 mx-auto rounded-full bg-orange-100 text-[#FF5200] flex items-center justify-center font-black">
                   🍴
                 </div>
-                <h4 className="text-base font-black text-slate-900">No restaurants match your filters</h4>
+                <h4 className="text-base font-black text-slate-900">
+                  {searchQuery.trim()
+                    ? dishResultsMeta.count > 0
+                      ? 'No kitchens match your additional filters'
+                      : `No restaurants or dishes match "${searchQuery.trim()}"`
+                    : 'No restaurants match your filters'}
+                </h4>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Try clearing your search terms or relaxing rating & pure veg criteria.
+                  {searchQuery.trim()
+                    ? 'Try different keywords (like biryani, paneer, pizza, or Indiranagar), clear the category, or reset your filters.'
+                    : 'Try clearing your search terms or relaxing rating & pure veg criteria.'}
                 </p>
-                <button
-                  onClick={() => {
-                    setSelectedCategory('All');
-                    setSearchQuery('');
-                    setPureVeg(false);
-                    setRatingFilter(false);
-                    setFastDelivery(false);
-                    setOnlyOpen(false);
-                  }}
-                  className="mt-2 px-5 py-2 rounded-2xl bg-[#FF5200] text-white font-extrabold text-xs hover:brightness-105 shadow-md shadow-orange-500/20 cursor-pointer"
-                >
-                  Reset All Filters
-                </button>
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  {searchQuery.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="px-4 py-2 rounded-2xl bg-orange-50 text-[#FF5200] border border-orange-200 font-extrabold text-xs hover:bg-orange-100 cursor-pointer"
+                    >
+                      Clear Search
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('All');
+                      setSearchQuery('');
+                      setPureVeg(false);
+                      setRatingFilter(false);
+                      setFastDelivery(false);
+                      setOnlyOpen(false);
+                    }}
+                    className="px-5 py-2 rounded-2xl bg-[#FF5200] text-white font-extrabold text-xs hover:brightness-105 shadow-md shadow-orange-500/20 cursor-pointer"
+                  >
+                    Reset All Filters
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -380,7 +527,9 @@ export function AppContent() {
         onClose={() => {
           setIsAuthOpen(false);
           setAuthTargetRole(null);
+          setAuthInitialMode('login');
         }}
+        initialMode={authInitialMode}
         targetRole={authTargetRole}
         onSuccess={(authUser) => {
           if (authTargetRole === 'restaurant' || authUser?.role === 'restaurant') {
@@ -393,6 +542,7 @@ export function AppContent() {
             setActiveView('home');
           }
           setAuthTargetRole(null);
+          setAuthInitialMode('login');
         }}
       />
 
@@ -400,6 +550,11 @@ export function AppContent() {
       <RestaurantSelectModal
         isOpen={isRestaurantSelectOpen}
         onClose={() => setIsRestaurantSelectOpen(false)}
+        onOpenOnboarding={() => {
+          setAuthInitialMode('register');
+          setAuthTargetRole('restaurant');
+          setIsAuthOpen(true);
+        }}
         onSuccess={(authenticatedUser, rest) => {
           setActiveView('restaurant');
           window.scrollTo({ top: 0, behavior: 'smooth' });

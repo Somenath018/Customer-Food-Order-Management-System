@@ -6,7 +6,6 @@ import morgan from 'morgan';
 import { config } from './config/config.js';
 import { initSocket } from './sockets/socketManager.js';
 import { notFoundHandler, globalErrorHandler } from './middleware/errorHandler.js';
-import { getPgStatus } from './config/db.js';
 
 // Route Imports
 import authRoutes from './routes/authRoutes.js';
@@ -28,19 +27,32 @@ app.use(helmet({
   crossOriginResourcePolicy: false
 }));
 app.use(cors({
-  origin: '*',
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (!config.isProduction && config.corsOrigins.length === 0) {
+      return callback(null, true);
+    }
+    if (config.corsOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origin not allowed by CORS policy'));
+  },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true
 }));
-app.use(express.json());
-app.use(morgan('dev'));
+app.use(express.json({ limit: '1mb' }));
+if (config.nodeEnv !== 'test') {
+  app.use(morgan('dev'));
+}
 
 // API Health & Root
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
-    postgres: getPgStatus(),
+    datastore: 'in-memory',
+    demoAuthEnabled: config.enableDemoAuth,
     version: '1.0.0',
     service: 'Customer Food Order Management System Backend'
   });
@@ -65,8 +77,8 @@ if (process.env.NODE_ENV !== 'test') {
   httpServer.listen(PORT, () => {
     console.log(`\n======================================================`);
     console.log(`🚀 Central Backend Server running on http://localhost:${PORT}`);
-    console.log(`📡 WebSocket / Socket.io Engine ready for real-time events`);
-    console.log(`🍔 Ready for Customer, Restaurant, Delivery, & Admin portals`);
+    console.log(`📡 WebSocket / Socket.io Engine ready (authenticated)`);
+    console.log(`💾 Datastore: In-memory demo store (resets on restart)`);
     console.log(`======================================================\n`);
   });
 }

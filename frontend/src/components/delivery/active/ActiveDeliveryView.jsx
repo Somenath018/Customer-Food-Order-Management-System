@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { NavigationMap } from '../map/NavigationMap';
 import { GpsSimulator } from '../map/GpsSimulator';
 import { OrderItemChecklist } from './OrderItemChecklist';
@@ -8,23 +8,10 @@ import { ChatDrawer } from '../communication/ChatDrawer';
 import { CallModal } from '../communication/CallModal';
 import { StatusBadge } from '../common/StatusBadge';
 import { deliveryApi } from '../../../api/deliveryApi';
-import { formatCurrency, formatDistance } from '../../../utils/formatters';
 import { DEFAULT_NYC_COORDS } from '../../../utils/locationSimulator';
-import {
-  Store,
-  MapPin,
-  Phone,
-  MessageSquare,
-  CheckCircle2,
-  ArrowRight,
-  ShieldCheck,
-  AlertCircle,
-  FileText
-} from 'lucide-react';
+import { MapPin, Phone, MessageSquare, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => {
-  // Derive initial active stage from order status
-  // Possibilities: 'heading_to_restaurant', 'at_restaurant', 'on_the_way', 'at_customer', 'delivered'
   const getInitialStage = () => {
     if (order?.delivery?.delivery_status === 'picked_up' || order?.status === 'out_for_delivery') {
       return 'on_the_way';
@@ -34,13 +21,11 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
 
   const [currentStage, setCurrentStage] = useState(getInitialStage);
   const [isUpdating, setIsUpdating] = useState(false);
-  const [allItemsVerified, setAllItemsVerified] = useState(false);
   const [isCashCollected, setIsCashCollected] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showChat, setShowChat] = useState(false);
-  const [callModalInfo, setCallModalInfo] = useState(null); // { name, role, phone }
+  const [callModalInfo, setCallModalInfo] = useState(null);
 
-  // Map Coordinates State (Default to Koramangala Food Hub)
   const [driverCoords, setDriverCoords] = useState(
     order?.delivery?.current_lat
       ? { lat: order.delivery.current_lat, lng: order.delivery.current_lng }
@@ -49,17 +34,17 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
 
   if (!order) {
     return (
-      <div className="bg-[#121622] border border-dark-700/80 rounded-3xl p-8 text-center space-y-3">
-        <h4 className="font-extrabold text-base text-white">No Active Food Trip in Progress</h4>
-        <p className="text-xs text-gray-400">
-          Accept an available food order from the Orders tab to begin GPS route & pickup!
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl p-8 text-center space-y-3">
+        <h4 className="font-extrabold text-base text-[var(--text-primary)]">No Active Delivery in Progress</h4>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Accept an available ready order from the Orders tab to begin pickup and delivery.
         </p>
       </div>
     );
   }
 
   const restaurantCoords = {
-    lat: order.restaurant?.lat || 12.9360,
+    lat: order.restaurant?.lat || 12.936,
     lng: order.restaurant?.lng || 77.6255
   };
 
@@ -68,13 +53,11 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
     lng: order.delivery?.dropoff_lng || 77.6185
   };
 
-  // Determine current navigation target
   const targetCoords =
     currentStage === 'heading_to_restaurant' || currentStage === 'at_restaurant'
       ? restaurantCoords
       : customerCoords;
 
-  // Advance stage actions
   const handleArrivedAtRestaurant = () => {
     setCurrentStage('at_restaurant');
   };
@@ -86,7 +69,7 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
       setCurrentStage('on_the_way');
       if (onRefresh) onRefresh();
     } catch (err) {
-      console.error('Failed to update stage to picked_up:', err);
+      alert(`Failed to update stage: ${err.message}`);
     } finally {
       setIsUpdating(false);
     }
@@ -99,7 +82,7 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
       setCurrentStage('at_customer');
       if (onRefresh) onRefresh();
     } catch (err) {
-      console.error('Failed to update stage to on_the_way:', err);
+      alert(`Failed to update stage: ${err.message}`);
     } finally {
       setIsUpdating(false);
     }
@@ -108,7 +91,7 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
   const handleCompleteDelivery = async () => {
     const isCOD = order.payment?.payment_method === 'cod';
     if (isCOD && !isCashCollected) {
-      alert('Please confirm that cash payment was collected from customer!');
+      alert('Please confirm that cash payment was collected from customer.');
       return;
     }
 
@@ -117,7 +100,7 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
       await deliveryApi.updateStage(order.id, 'delivered');
       setShowSuccessModal(true);
     } catch (err) {
-      console.error('Failed to mark delivered:', err);
+      alert(`Failed to mark delivered: ${err.message}`);
     } finally {
       setIsUpdating(false);
     }
@@ -130,42 +113,41 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
 
   return (
     <div className="space-y-4">
-      {/* Top Header Card */}
-      <div className="bg-dark-800 border border-dark-700 rounded-2xl p-4 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center space-x-2">
-            <h3 className="font-extrabold text-base text-white">
+            <h3 className="font-extrabold text-base text-[var(--text-primary)]">
               Trip #{order.id?.slice(-4).toUpperCase()}
             </h3>
             <StatusBadge status={order.delivery?.delivery_status || order.status} />
           </div>
-          <p className="text-xs text-gray-400 mt-0.5">
-            Pickup: <strong className="text-gray-200">{order.restaurant_name}</strong> ➔ Dropoff: <strong className="text-gray-200">{order.customer_name || 'Customer'}</strong>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+            Pickup: <strong className="text-[var(--text-primary)]">{order.restaurant_name}</strong> → Dropoff:{' '}
+            <strong className="text-[var(--text-primary)]">{order.customer_name || 'Customer'}</strong>
           </p>
         </div>
 
-        {/* Communication Quick Buttons */}
         <div className="flex items-center space-x-2">
-          {/* Chat Button */}
           <button
+            type="button"
             onClick={() => setShowChat(true)}
-            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-dark-700 hover:bg-dark-600 text-rider-400 text-xs font-bold border border-dark-600 transition"
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-stone-200 text-[var(--brand-primary)] text-xs font-bold border border-[var(--border-strong)] transition cursor-pointer"
           >
             <MessageSquare className="w-4 h-4" />
             <span>Chat</span>
           </button>
 
-          {/* Call Button */}
           <button
+            type="button"
             onClick={() => {
               const isDropoff = currentStage === 'on_the_way' || currentStage === 'at_customer';
               setCallModalInfo({
-                name: isDropoff ? (order.customer_name || 'Rahul Sharma') : (order.restaurant_name || 'Restaurant Partner'),
-                role: isDropoff ? 'Customer (Dropoff Doorstep)' : 'Kitchen Staff',
-                phone: isDropoff ? (order.customer_phone || '+91 98765 43210') : (order.restaurant_phone || '+91 80 4123 4567')
+                name: isDropoff ? order.customer_name || 'Customer' : order.restaurant_name || 'Restaurant Partner',
+                role: isDropoff ? 'Customer (Dropoff)' : 'Kitchen Staff',
+                phone: isDropoff ? order.customer_phone || '' : order.restaurant_phone || ''
               });
             }}
-            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-dark-700 hover:bg-dark-600 text-emerald-400 text-xs font-bold border border-dark-600 transition"
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-[var(--accent-teal-soft)] hover:bg-teal-100 text-[var(--accent-teal-text)] text-xs font-bold border border-teal-200 transition cursor-pointer"
           >
             <Phone className="w-4 h-4" />
             <span>Call</span>
@@ -173,14 +155,13 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
         </div>
       </div>
 
-      {/* Stepper Progress Bar */}
-      <div className="bg-[#121622] border border-dark-700/80 rounded-2xl p-3 sm:p-4 shadow-md">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-3 sm:p-4 shadow-xs">
         <div className="grid grid-cols-4 gap-2 text-center">
           {[
             { id: 'heading_to_restaurant', label: '1. To Store' },
             { id: 'at_restaurant', label: '2. Check & Pack' },
             { id: 'on_the_way', label: '3. Out for Delivery' },
-            { id: 'at_customer', label: '4. Handover & Collect' }
+            { id: 'at_customer', label: '4. Handover' }
           ].map((step, idx) => {
             const stepOrder = ['heading_to_restaurant', 'at_restaurant', 'on_the_way', 'at_customer'];
             const currentIdx = stepOrder.indexOf(currentStage);
@@ -192,17 +173,21 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
                 <div
                   className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black transition mb-1 ${
                     isCurrent
-                      ? 'bg-gradient-to-br from-[#FF5200] to-[#E23744] text-white shadow-lg shadow-orange-500/40 ring-2 ring-orange-400/50'
+                      ? 'bg-[var(--brand-primary)] text-white ring-2 ring-[var(--brand-border)]'
                       : isPassed
-                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
-                      : 'bg-dark-700 text-gray-500'
+                      ? 'bg-[var(--accent-teal-soft)] text-[var(--accent-teal-text)] border border-teal-300'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
                   }`}
                 >
                   {idx + 1}
                 </div>
                 <span
                   className={`text-[10px] sm:text-xs font-semibold ${
-                    isCurrent ? 'text-[#ff7332] font-bold' : isPassed ? 'text-gray-300' : 'text-gray-500'
+                    isCurrent
+                      ? 'text-[var(--brand-primary)] font-bold'
+                      : isPassed
+                      ? 'text-[var(--text-primary)]'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {step.label}
@@ -213,7 +198,6 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
         </div>
       </div>
 
-      {/* GPS Interactive Map */}
       <NavigationMap
         driverCoords={driverCoords}
         restaurantCoords={restaurantCoords}
@@ -222,7 +206,6 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
         height="320px"
       />
 
-      {/* GPS Simulation Control */}
       <GpsSimulator
         orderId={order.id}
         currentCoords={driverCoords}
@@ -231,32 +214,22 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
         activeStage={currentStage}
       />
 
-      {/* Stage Detail Card */}
-      <div className="bg-dark-800 border border-dark-700 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
-        {/* Stage 1: Heading to Restaurant */}
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
         {currentStage === 'heading_to_restaurant' && (
           <div className="space-y-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-                  Pickup Location
-                </span>
-                <h4 className="text-base font-extrabold text-white mt-0.5">
-                  {order.restaurant_name || 'Restaurant Partner'}
-                </h4>
-                <p className="text-xs text-gray-400 mt-1 flex items-center space-x-1">
-                  <MapPin className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-                  <span>{order.restaurant_address || '80 Feet Road, 6th Block, Koramangala, Bengaluru'}</span>
-                </p>
-              </div>
-              <span className="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20 font-bold">
-                0.8 km away
-              </span>
+            <div>
+              <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">Pickup Location</span>
+              <h4 className="text-base font-extrabold text-[var(--text-primary)] mt-0.5">{order.restaurant_name}</h4>
+              <p className="text-xs text-[var(--text-secondary)] mt-1 flex items-center space-x-1">
+                <MapPin className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                <span>{order.restaurant_address}</span>
+              </p>
             </div>
 
             <button
+              type="button"
               onClick={handleArrivedAtRestaurant}
-              className="w-full flex items-center justify-center space-x-2 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-black font-black text-sm transition shadow-lg shadow-amber-500/20 active:scale-[0.98] cursor-pointer"
+              className="w-full flex items-center justify-center space-x-2 py-3.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-black text-sm transition shadow-sm cursor-pointer"
             >
               <span>Arrived at Restaurant</span>
               <ArrowRight className="w-4 h-4" />
@@ -264,33 +237,30 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
           </div>
         )}
 
-        {/* Stage 2: At Restaurant - Order Items Verification */}
         {currentStage === 'at_restaurant' && (
           <div className="space-y-4">
             <div>
-              <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+              <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">
                 Step 2: Food Pickup Verification
               </span>
-              <h4 className="text-base font-extrabold text-white mt-0.5">
+              <h4 className="text-base font-extrabold text-[var(--text-primary)] mt-0.5">
                 Inspect and Pack Items
               </h4>
             </div>
 
-            <OrderItemChecklist
-              items={order.items || []}
-              onAllCheckedChange={setAllItemsVerified}
-            />
+            <OrderItemChecklist items={order.items || []} />
 
             <button
+              type="button"
               onClick={handleConfirmPickup}
               disabled={isUpdating}
-              className="w-full flex items-center justify-center space-x-2 py-3.5 rounded-2xl bg-gradient-to-r from-[#FF5200] via-[#FC8019] to-[#E23744] hover:brightness-110 text-white font-black text-sm transition shadow-lg shadow-orange-500/25 active:scale-[0.98] cursor-pointer"
+              className="brand-cta w-full flex items-center justify-center space-x-2 py-3.5 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-black text-sm transition shadow-sm cursor-pointer"
             >
               {isUpdating ? (
-                <span>Confirming with Kitchen...</span>
+                <span>Confirming Pickup...</span>
               ) : (
                 <>
-                  <span>Confirm Pickup & Start Delivery</span>
+                  <span>Confirm Pickup &amp; Start Delivery</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -298,36 +268,31 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
           </div>
         )}
 
-        {/* Stage 3: On The Way to Customer */}
         {currentStage === 'on_the_way' && (
           <div className="space-y-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="text-xs font-bold text-[#ff7332] uppercase tracking-wider">
-                  Customer Dropoff Location
-                </span>
-                <h4 className="text-base font-extrabold text-white mt-0.5">
-                  {order.customer_name || 'Rahul Sharma'}
-                </h4>
-                <p className="text-xs text-gray-300 mt-1 flex items-center space-x-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#FF5200] shrink-0" />
-                  <span>{order.delivery_address || 'Flat 402, Prestige Palms, 4th Block, Koramangala'}</span>
-                </p>
-                {order.special_instructions && (
-                  <div className="mt-2 text-xs bg-dark-900/80 p-2.5 rounded-xl border border-dark-700 text-amber-300">
-                    <strong>Delivery Note:</strong> {order.special_instructions}
-                  </div>
-                )}
-              </div>
-              <span className="text-xs font-mono text-rider-400 bg-rider-500/10 px-2.5 py-1 rounded-xl border border-rider-500/20 font-bold">
-                1.8 km away
+            <div>
+              <span className="text-xs font-bold text-[var(--brand-primary)] uppercase tracking-wider">
+                Customer Dropoff Location
               </span>
+              <h4 className="text-base font-extrabold text-[var(--text-primary)] mt-0.5">
+                {order.customer_name || 'Customer'}
+              </h4>
+              <p className="text-xs text-[var(--text-secondary)] mt-1 flex items-center space-x-1">
+                <MapPin className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
+                <span>{order.delivery_address}</span>
+              </p>
+              {order.special_instructions && (
+                <div className="mt-2 text-xs bg-amber-50 p-2.5 rounded-xl border border-amber-200 text-amber-950">
+                  <strong>Delivery Note:</strong> {order.special_instructions}
+                </div>
+              )}
             </div>
 
             <button
+              type="button"
               onClick={handleArrivedAtCustomer}
               disabled={isUpdating}
-              className="w-full flex items-center justify-center space-x-2 py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-sm transition shadow-lg shadow-blue-600/20 active:scale-[0.98]"
+              className="w-full flex items-center justify-center space-x-2 py-3.5 rounded-xl bg-[var(--bg-dark)] hover:bg-[var(--bg-dark-elevated)] text-white font-extrabold text-sm transition shadow-sm cursor-pointer"
             >
               <span>Arrived at Customer Door</span>
               <ArrowRight className="w-4 h-4" />
@@ -335,19 +300,17 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
           </div>
         )}
 
-        {/* Stage 4: At Customer - Payment Collection & Handover */}
         {currentStage === 'at_customer' && (
           <div className="space-y-4">
             <div>
-              <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                Step 4: Final Handover & Payment
+              <span className="text-xs font-bold text-[var(--accent-teal-text)] uppercase tracking-wider">
+                Step 4: Final Handover &amp; Payment
               </span>
-              <h4 className="text-base font-extrabold text-white mt-0.5">
+              <h4 className="text-base font-extrabold text-[var(--text-primary)] mt-0.5">
                 Deliver to {order.customer_name || 'Customer'}
               </h4>
             </div>
 
-            {/* Cash on Delivery handling */}
             <CashCollectionCard
               order={order}
               isCashCollected={isCashCollected}
@@ -355,16 +318,17 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
             />
 
             <button
+              type="button"
               onClick={handleCompleteDelivery}
               disabled={isUpdating}
-              className="w-full flex items-center justify-center space-x-2 py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-base transition shadow-xl shadow-emerald-500/30 active:scale-[0.98]"
+              className="w-full flex items-center justify-center space-x-2 py-4 rounded-xl bg-[var(--accent-teal)] hover:bg-teal-800 text-white font-black text-base transition shadow-sm cursor-pointer"
             >
               {isUpdating ? (
                 <span>Finalizing Delivery...</span>
               ) : (
                 <>
                   <CheckCircle2 className="w-5 h-5" />
-                  <span>Mark as Delivered & Collect Payout</span>
+                  <span>Mark as Delivered</span>
                 </>
               )}
             </button>
@@ -372,14 +336,8 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
         )}
       </div>
 
-      {/* In-App Chat Modal */}
-      <ChatDrawer
-        isOpen={showChat}
-        onClose={() => setShowChat(false)}
-        order={order}
-      />
+      <ChatDrawer isOpen={showChat} onClose={() => setShowChat(false)} order={order} />
 
-      {/* Voice Call Modal */}
       <CallModal
         isOpen={!!callModalInfo}
         onClose={() => setCallModalInfo(null)}
@@ -388,13 +346,7 @@ export const ActiveDeliveryView = ({ order, onCompleteDelivery, onRefresh }) => 
         phone={callModalInfo?.phone}
       />
 
-      {/* Delivery Success Celebration Modal */}
-      <DeliverySuccessModal
-        isOpen={showSuccessModal}
-        order={order}
-        onClose={handleFinishAndReturn}
-      />
+      <DeliverySuccessModal isOpen={showSuccessModal} order={order} onClose={handleFinishAndReturn} />
     </div>
   );
 };
-

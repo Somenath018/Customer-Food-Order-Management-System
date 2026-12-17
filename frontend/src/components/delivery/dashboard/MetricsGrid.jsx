@@ -3,42 +3,40 @@ import { CheckCircle2, Star, Navigation, Wallet } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatters';
 
 export const MetricsGrid = ({ driver, activeCount = 0, completedCount = 0 }) => {
-  // If backend returns small USD like 68.50, scale to realistic INR like ₹820.00
-  const rawEarnings = driver?.today_earnings || 68.50;
-  const earnings = rawEarnings < 150 ? rawEarnings * 12 : rawEarnings;
-  const rating = driver?.rating || 4.92;
-  const totalDeliveries = driver?.total_deliveries || completedCount || 14;
+  const earnings = Number(driver?.today_earnings ?? 0);
+  const totalDeliveries = Number(driver?.total_deliveries ?? completedCount ?? 0);
+  const ratingDisplay = driver?.rating != null ? `${Number(driver.rating).toFixed(1)} ★` : 'New';
 
   const cards = [
     {
-      label: "Today's Payout",
+      label: "Today's Earnings",
       value: formatCurrency(earnings),
       icon: Wallet,
-      color: 'from-[#FF5200]/20 via-[#FC8019]/10 to-transparent text-[#ff7332] border-[#FF5200]/30',
-      subtext: '+₹180 tips included'
+      accent: 'text-[var(--brand-primary)] bg-[var(--brand-soft)] border-[var(--brand-border)]',
+      subtext: earnings > 0 ? 'Earned from completed deliveries' : 'Complete a delivery to earn'
     },
     {
       label: 'Completed Trips',
       value: totalDeliveries,
       icon: CheckCircle2,
-      color: 'from-emerald-500/20 to-teal-500/10 text-emerald-400 border-emerald-500/30',
-      subtext: 'Target: 16 trips'
+      accent: 'text-[var(--accent-teal-text)] bg-[var(--accent-teal-soft)] border-teal-200',
+      subtext: totalDeliveries > 0 ? `${completedCount} recorded in session` : 'No completed trips yet'
     },
     {
       label: 'Active Order',
       value: activeCount,
       icon: Navigation,
-      color: activeCount > 0
-        ? 'from-[#FF5200]/25 to-[#E23744]/20 text-[#ff7332] border-[#FF5200]/40 animate-pulse'
-        : 'from-dark-800 to-dark-900 text-gray-400 border-dark-700',
-      subtext: activeCount > 0 ? 'En route to customer' : 'Ready for pickup'
+      accent: activeCount > 0
+        ? 'text-[var(--brand-primary)] bg-[var(--brand-soft)] border-[var(--brand-border)]'
+        : 'text-[var(--text-secondary)] bg-[var(--bg-subtle)] border-[var(--border-subtle)]',
+      subtext: activeCount > 0 ? 'In progress' : driver?.is_online ? 'Ready for dispatch' : 'Currently Off Duty'
     },
     {
       label: 'Partner Rating',
-      value: `${rating} ★`,
+      value: ratingDisplay,
       icon: Star,
-      color: 'from-amber-500/20 to-yellow-500/10 text-amber-400 border-amber-500/30',
-      subtext: 'Top 5% in Bengaluru'
+      accent: 'text-amber-800 bg-amber-50 border-amber-200',
+      subtext: driver?.rating != null ? 'Account rating' : 'No ratings yet'
     }
   ];
 
@@ -49,19 +47,19 @@ export const MetricsGrid = ({ driver, activeCount = 0, completedCount = 0 }) => 
         return (
           <div
             key={idx}
-            className={`p-4 rounded-3xl bg-[#121622] bg-gradient-to-br border ${card.color} flex flex-col justify-between shadow-xl relative overflow-hidden`}
+            className="p-4 rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex flex-col justify-between shadow-xs"
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-gray-300">{card.label}</span>
-              <div className="p-2 rounded-xl bg-dark-900/80 backdrop-blur-sm border border-dark-700/60">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">{card.label}</span>
+              <div className={`p-2 rounded-xl border ${card.accent}`}>
                 <Icon className="w-4 h-4" />
               </div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight">
                 {card.value}
               </div>
-              <div className="text-[11px] text-gray-400 mt-1 font-medium">{card.subtext}</div>
+              <div className="text-[11px] text-[var(--text-muted)] mt-1 font-medium">{card.subtext}</div>
             </div>
           </div>
         );
@@ -69,4 +67,3 @@ export const MetricsGrid = ({ driver, activeCount = 0, completedCount = 0 }) => 
     </div>
   );
 };
-

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { api } from '../../api/client';
+import { matchesSearchQuery } from '../../utils/search';
 import { FoodItemCard } from './FoodItemCard';
 import { CustomizationModal } from './CustomizationModal';
 import {
@@ -9,10 +10,9 @@ import {
   MapPin,
   Bike,
   Search,
-  Leaf,
   ShieldCheck,
   Percent,
-  Sparkles
+  X
 } from 'lucide-react';
 
 export const RestaurantDetailView = ({ restaurantId, onBack }) => {
@@ -23,6 +23,7 @@ export const RestaurantDetailView = ({ restaurantId, onBack }) => {
   const [vegOnly, setVegOnly] = useState(false);
   const [activeCategory, setActiveCategory] = useState('All');
   const [customizingItem, setCustomizingItem] = useState(null);
+  const menuSearchId = useId();
 
   useEffect(() => {
     if (!restaurantId) return;
@@ -78,10 +79,12 @@ export const RestaurantDetailView = ({ restaurantId, onBack }) => {
       return false;
     }
     if (menuSearch.trim()) {
-      const q = menuSearch.toLowerCase();
-      const matchName = item.name.toLowerCase().includes(q);
-      const matchDesc = item.description?.toLowerCase().includes(q);
-      if (!matchName && !matchDesc) return false;
+      const matched = matchesSearchQuery(
+        menuSearch,
+        [item.name, item.description, item.category],
+        item.dietary
+      );
+      if (!matched) return false;
     }
     return true;
   });
@@ -171,24 +174,43 @@ export const RestaurantDetailView = ({ restaurantId, onBack }) => {
       {/* Menu Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
         {/* Search input in menu */}
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
-            type="text"
-            placeholder="Search dish in menu..."
-            value={menuSearch}
-            onChange={(e) => setMenuSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white rounded-2xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#FF5200] outline-none"
-          />
-          {menuSearch && (
-            <button
-              onClick={() => setMenuSearch('')}
-              className="absolute right-3 top-2 text-xs text-slate-400 hover:text-slate-600"
-            >
-              ✕
-            </button>
-          )}
-        </div>
+        <search className="w-full sm:w-72">
+          <div className="relative w-full">
+            <label htmlFor={menuSearchId} className="sr-only">
+              Search dish in menu
+            </label>
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5 pointer-events-none" aria-hidden="true" />
+            <input
+              id={menuSearchId}
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="Search dish in menu..."
+              value={menuSearch}
+              onChange={(e) => setMenuSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && menuSearch) {
+                  e.preventDefault();
+                  setMenuSearch('');
+                }
+              }}
+              className="w-full pl-10 pr-8 py-2 bg-white rounded-2xl border border-slate-200 text-xs focus:ring-2 focus:ring-[#FF5200] outline-none [&::-webkit-search-cancel-button]:appearance-none"
+            />
+            {menuSearch && (
+              <button
+                type="button"
+                onClick={() => setMenuSearch('')}
+                aria-label="Clear menu search"
+                className="absolute right-2.5 top-1.5 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </search>
 
         {/* Veg Only Toggle */}
         <button

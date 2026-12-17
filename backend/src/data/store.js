@@ -53,6 +53,94 @@ export const CATEGORY_KEYWORD_MAP = {
   }
 };
 
+function normalizeSearchTokens(search) {
+  if (!search || typeof search !== 'string') return { query: '', tokens: [] };
+  const query = search
+    .toLowerCase()
+    .trim()
+    .replace(/\bnon[\s-]+veg\b/g, 'non-veg')
+    .replace(/\bnonveg\b/g, 'non-veg')
+    .replace(/\s+/g, ' ');
+  if (!query) return { query: '', tokens: [] };
+  return { query, tokens: query.split(' ').filter(Boolean) };
+}
+
+function tokenMatchesItem(token, fields, dietary = null) {
+  const text = fields.filter(Boolean).join(' ').toLowerCase();
+  if (token === 'veg' || token === 'veggie' || token === 'vegetarian') {
+    const cleaned = text.replace(/\bnon[\s-]*veg\b/g, ' ');
+    return (
+      dietary === 'veg' ||
+      dietary === 'vegan' ||
+      /(^|[^a-z])(veg|veggie|vegetarian)\b/.test(cleaned)
+    );
+  }
+  if (token === 'non-veg') {
+    return dietary === 'non-veg' || /\bnon[\s-]*veg\b/.test(text);
+  }
+  return text.includes(token);
+}
+
+function scoreRestaurantSearch(restaurant, restMenu, query, tokens) {
+  const nameLower = (restaurant.name || '').toLowerCase();
+  const cuisineLower = (restaurant.cuisine || '').toLowerCase();
+  const descLower = (restaurant.description || '').toLowerCase();
+  const addrLower = (restaurant.address || '').toLowerCase();
+
+  let score = 0;
+  if (nameLower === query) score += 150;
+  else if (nameLower.startsWith(query)) score += 100;
+  else if (nameLower.includes(query)) score += 75;
+
+  if (cuisineLower.includes(query)) score += 50;
+
+  for (const t of tokens) {
+    if (nameLower.includes(t)) score += 25;
+    if (cuisineLower.includes(t)) score += 18;
+    if (addrLower.includes(t)) score += 10;
+    if (descLower.includes(t)) score += 6;
+  }
+
+  let matchingDishCount = 0;
+  let exactDishNameHit = false;
+  for (const m of restMenu) {
+    const dishName = (m.name || '').toLowerCase();
+    if (dishName.includes(query)) exactDishNameHit = true;
+    const fields = [m.name, m.description, m.category, restaurant.name, restaurant.cuisine, restaurant.address];
+    if (tokens.every(t => tokenMatchesItem(t, fields, m.dietary))) {
+      matchingDishCount += 1;
+    }
+  }
+
+  if (exactDishNameHit) score += 30;
+  score += Math.min(matchingDishCount, 5) * 10;
+  if (restaurant.is_open) score += 2;
+
+  return score;
+}
+
+function scoreDishSearch(dish, restaurant, query, tokens) {
+  const nameLower = (dish.name || '').toLowerCase();
+  const catLower = (dish.category || '').toLowerCase();
+  const descLower = (dish.description || '').toLowerCase();
+  const restNameLower = (restaurant?.name || '').toLowerCase();
+
+  let score = 0;
+  if (nameLower === query) score += 120;
+  else if (nameLower.startsWith(query)) score += 80;
+  else if (nameLower.includes(query)) score += 60;
+
+  for (const t of tokens) {
+    if (nameLower.includes(t)) score += 20;
+    if (catLower.includes(t)) score += 12;
+    if (descLower.includes(t)) score += 6;
+    if (restNameLower.includes(t)) score += 8;
+  }
+
+  if (restaurant?.is_open) score += 2;
+  return score;
+}
+
 class DataStore {
   constructor() {
     this.reset();
@@ -80,7 +168,7 @@ class DataStore {
     const newUser = {
       id: `user_${uuidv4().slice(0, 8)}`,
       name: userData.name,
-      email: userData.email.toLowerCase(),
+      email: userData.email.toLowerCase().trim(),
       password_hash: userData.password_hash,
       role: userData.role || 'customer',
       phone: userData.phone || '',
@@ -90,24 +178,130 @@ class DataStore {
     };
     this.users.push(newUser);
 
-    // If driver role, also register in driver pool
+    // If driver role, also register an isolated driver record
     if (newUser.role === 'driver') {
       this.drivers.push({
         id: newUser.id,
         name: newUser.name,
         phone: newUser.phone,
-        vehicle_type: userData.vehicle_type || 'Bicycle / Scooter',
-        is_online: true,
-        is_approved: true,
-        rating: 5.0,
-        current_lat: 40.7128,
-        current_lng: -74.0060,
+        address: newUser.address || 'Assigned Delivery Zone',
+        vehicle_type: userData.vehicle_type || 'Two-Wheeler',
+        is_online: false,
+        is_approved: userData.is_approved !== undefined ? Boolean(userData.is_approved) : false,
+        rating: userData.rating !== undefined ? userData.rating : null,
+        current_lat: 12.9345,
+        current_lng: 77.6205,
         total_deliveries: 0,
-        today_earnings: 0
+        today_earnings: 0,
+        cod_cash_in_hand: 0
       });
     }
 
     return newUser;
+  }
+
+  registerRestaurantPartner({
+    ownerName,
+    email,
+    passwordHash,
+    phone,
+    restaurantName,
+    cuisine,
+    address,
+    description,
+    deliveryFee = 29,
+    deliveryTimeMins = 30,
+    managerPin
+  }) {
+    const ownerId = `user_rest_${uuidv4().slice(0, 8)}`;
+    const restId = `rest_${uuidv4().slice(0, 8)}`;
+    const now = new Date().toISOString();
+
+    const newUser = {
+      id: ownerId,
+      name: ownerName,
+      email: email.toLowerCase().trim(),
+      password_hash: passwordHash,
+      role: 'restaurant',
+      phone: phone || '',
+      address: address || '',
+      restaurant_id: restId,
+      avatar_url: 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=150&auto=format&fit=crop&q=80',
+      created_at: now
+    };
+
+    const newRestaurant = {
+      id: restId,
+      owner_id: ownerId,
+      manager_pin: managerPin || String(Math.floor(1000 + Math.random() * 9000)),
+      name: restaurantName,
+      description: description || '',
+      cuisine: cuisine || 'Multi-Cuisine',
+      image_url: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80',
+      address,
+      phone: phone || '',
+      rating: 5.0,
+      delivery_time_mins: Number(deliveryTimeMins) || 30,
+      delivery_fee: Number.isFinite(Number(deliveryFee)) ? Number(deliveryFee) : 29,
+      min_order: 149,
+      is_open: false,
+      is_approved: false,
+      lat: 12.9716,
+      lng: 77.5946,
+      created_at: now
+    };
+
+    this.users.push(newUser);
+    this.restaurants.push(newRestaurant);
+
+    return { user: newUser, restaurant: newRestaurant };
+  }
+
+  registerDriverPartner({
+    name,
+    email,
+    passwordHash,
+    phone,
+    vehicleType,
+    address
+  }) {
+    const driverId = `user_driver_${uuidv4().slice(0, 8)}`;
+    const now = new Date().toISOString();
+
+    const newUser = {
+      id: driverId,
+      name,
+      email: email.toLowerCase().trim(),
+      password_hash: passwordHash,
+      role: 'driver',
+      phone: phone || '',
+      address: address || 'Assigned Delivery Zone',
+      vehicle_type: vehicleType || 'Two-Wheeler',
+      avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+      created_at: now
+    };
+
+    const newDriver = {
+      id: driverId,
+      name,
+      phone: phone || '',
+      address: address || 'Assigned Delivery Zone',
+      vehicle_type: vehicleType || 'Two-Wheeler',
+      is_online: false,
+      is_approved: false,
+      rating: null,
+      current_lat: 12.9345,
+      current_lng: 77.6205,
+      total_deliveries: 0,
+      today_earnings: 0,
+      cod_cash_in_hand: 0,
+      created_at: now
+    };
+
+    this.users.push(newUser);
+    this.drivers.push(newDriver);
+
+    return { user: newUser, driver: newDriver };
   }
 
   getAllUsers() {
@@ -126,8 +320,9 @@ class DataStore {
     const drvIdx = this.drivers.findIndex(d => d.id === id);
     if (drvIdx !== -1) {
       if (safeUpdates.name) this.drivers[drvIdx].name = safeUpdates.name;
-      if (safeUpdates.phone) this.drivers[drvIdx].phone = safeUpdates.phone;
+      if (safeUpdates.phone !== undefined) this.drivers[drvIdx].phone = safeUpdates.phone;
       if (safeUpdates.vehicle_type) this.drivers[drvIdx].vehicle_type = safeUpdates.vehicle_type;
+      if (safeUpdates.address !== undefined) this.drivers[drvIdx].address = safeUpdates.address;
     }
 
     const { password_hash, ...safeUser } = this.users[idx];
@@ -135,7 +330,7 @@ class DataStore {
   }
 
   // --- Restaurants ---
-  getRestaurants({ cuisine, search, onlyOpen = false } = {}) {
+  getRestaurants({ cuisine, search, onlyOpen = false, onlyVeg = false } = {}) {
     let list = this.restaurants.filter(r => r.is_approved);
 
     if (cuisine && cuisine !== 'All') {
@@ -176,12 +371,10 @@ class DataStore {
       });
     }
 
-    if (search) {
-      const q = search.toLowerCase().trim();
+    if (onlyVeg) {
       list = list.filter(r => {
-        if (r.name.toLowerCase().includes(q) || r.cuisine.toLowerCase().includes(q)) return true;
         const restMenu = this.menuItems.filter(m => m.restaurant_id === r.id);
-        return restMenu.some(m => m.name.toLowerCase().includes(q) || (m.description && m.description.toLowerCase().includes(q)));
+        return restMenu.length > 0 && restMenu.every(m => m.dietary === 'veg' || m.dietary === 'vegan');
       });
     }
 
@@ -189,12 +382,37 @@ class DataStore {
       list = list.filter(r => r.is_open);
     }
 
+    const { query, tokens } = normalizeSearchTokens(search);
+    if (tokens.length > 0) {
+      list = list
+        .filter(r => {
+          const restFields = [r.name, r.cuisine, r.description, r.address];
+          const restMenu = this.menuItems.filter(m => m.restaurant_id === r.id);
+          const restIsPureVeg = restMenu.length > 0 && restMenu.every(m => m.dietary === 'veg' || m.dietary === 'vegan');
+          if (tokens.every(t => tokenMatchesItem(t, restFields, restIsPureVeg ? 'veg' : null))) {
+            return true;
+          }
+          return restMenu.some(m => {
+            const dishFields = [m.name, m.description, m.category, r.name, r.cuisine, r.address];
+            return tokens.every(t => tokenMatchesItem(t, dishFields, m.dietary));
+          });
+        })
+        .sort((a, b) => {
+          const menuA = this.menuItems.filter(m => m.restaurant_id === a.id);
+          const menuB = this.menuItems.filter(m => m.restaurant_id === b.id);
+          return scoreRestaurantSearch(b, menuB, query, tokens) - scoreRestaurantSearch(a, menuA, query, tokens);
+        });
+    }
+
     return list;
   }
 
-  getDishes({ category, cuisine, search, onlyVeg = false } = {}) {
+  getDishes({ category, cuisine, search, onlyVeg = false, onlyOpen = false } = {}) {
     const targetCat = category || cuisine;
-    let list = [...this.menuItems];
+    let list = this.menuItems.filter(m => {
+      const rest = this.getRestaurantById(m.restaurant_id);
+      return rest && rest.is_approved;
+    });
 
     if (targetCat && targetCat !== 'All') {
       const qLower = targetCat.toLowerCase().trim();
@@ -219,13 +437,30 @@ class DataStore {
       });
     }
 
-    if (search) {
-      const q = search.toLowerCase().trim();
-      list = list.filter(m => m.name.toLowerCase().includes(q) || (m.description && m.description.toLowerCase().includes(q)));
-    }
-
     if (onlyVeg) {
       list = list.filter(m => m.dietary === 'veg' || m.dietary === 'vegan');
+    }
+
+    if (onlyOpen) {
+      list = list.filter(m => {
+        const rest = this.getRestaurantById(m.restaurant_id);
+        return rest ? rest.is_open : false;
+      });
+    }
+
+    const { query, tokens } = normalizeSearchTokens(search);
+    if (tokens.length > 0) {
+      list = list
+        .filter(m => {
+          const rest = this.getRestaurantById(m.restaurant_id);
+          const fields = [m.name, m.description, m.category, rest?.name, rest?.cuisine, rest?.address];
+          return tokens.every(t => tokenMatchesItem(t, fields, m.dietary));
+        })
+        .sort((a, b) => {
+          const restA = this.getRestaurantById(a.restaurant_id);
+          const restB = this.getRestaurantById(b.restaurant_id);
+          return scoreDishSearch(b, restB, query, tokens) - scoreDishSearch(a, restA, query, tokens);
+        });
     }
 
     return list.map(m => {
@@ -247,6 +482,84 @@ class DataStore {
 
   getRestaurantByOwnerId(ownerId) {
     return this.restaurants.find(r => r.owner_id === ownerId) || null;
+  }
+
+  isRestaurantOwnedBy(restaurantId, user) {
+    if (!restaurantId || !user) return false;
+    const rest = this.getRestaurantById(restaurantId);
+    if (!rest) return false;
+    return rest.owner_id === user.id || user.restaurant_id === rest.id;
+  }
+
+  getRestaurantForUser(user, requestedRestaurantId = null) {
+    if (!user) return { forbidden: true, restaurant: null };
+    if (user.role === 'admin') {
+      const rest = requestedRestaurantId
+        ? this.getRestaurantById(requestedRestaurantId)
+        : (this.restaurants[0] || null);
+      return { forbidden: false, restaurant: rest };
+    }
+    if (user.role !== 'restaurant') {
+      return { forbidden: true, restaurant: null };
+    }
+
+    const ownRest =
+      (user.restaurant_id ? this.getRestaurantById(user.restaurant_id) : null) ||
+      this.getRestaurantByOwnerId(user.id);
+
+    if (!ownRest) {
+      return { forbidden: false, restaurant: null };
+    }
+    if (requestedRestaurantId && requestedRestaurantId !== ownRest.id) {
+      return { forbidden: true, restaurant: null };
+    }
+    return { forbidden: false, restaurant: ownRest };
+  }
+
+  canUserAccessOrder(orderId, user) {
+    const order = this.getOrderById(orderId);
+    if (!order || !user) return false;
+    if (user.role === 'admin') return true;
+    if (user.role === 'customer') return order.customer_id === user.id;
+    if (user.role === 'restaurant') return this.isRestaurantOwnedBy(order.restaurant_id, user);
+    if (user.role === 'driver') return order.driver_id === user.id;
+    return false;
+  }
+
+  approveRestaurant(restaurantId, isApproved) {
+    const idx = this.restaurants.findIndex(r => r.id === restaurantId);
+    if (idx === -1) return null;
+    const approved = Boolean(isApproved);
+    this.restaurants[idx] = {
+      ...this.restaurants[idx],
+      is_approved: approved,
+      is_open: approved ? this.restaurants[idx].is_open : false
+    };
+    return this.restaurants[idx];
+  }
+
+  getAllRestaurantsAdmin() {
+    return this.restaurants.map((r) => {
+      const owner = this.findUserById(r.owner_id);
+      const orderCount = this.orders.filter(o => o.restaurant_id === r.id).length;
+      const menuCount = this.menuItems.filter(m => m.restaurant_id === r.id).length;
+      return {
+        id: r.id,
+        name: r.name,
+        cuisine: r.cuisine,
+        address: r.address,
+        phone: r.phone,
+        rating: r.rating,
+        is_open: r.is_open,
+        is_approved: Boolean(r.is_approved),
+        owner_id: r.owner_id,
+        owner_name: owner?.name || 'Partner Manager',
+        owner_email: owner?.email || '',
+        menu_count: menuCount,
+        order_count: orderCount,
+        created_at: r.created_at || null
+      };
+    });
   }
 
   createRestaurant(data) {
@@ -433,12 +746,15 @@ class DataStore {
         order.delivery.delivery_status = 'delivered';
         order.delivery.delivered_at = now;
       }
-      // Update driver completed deliveries & earnings
+      // Update driver completed deliveries, earnings, and COD cash tracking
       if (order.driver_id) {
         const drv = this.drivers.find(d => d.id === order.driver_id);
         if (drv) {
           drv.total_deliveries = (drv.total_deliveries || 0) + 1;
-          drv.today_earnings = (drv.today_earnings || 0) + (order.delivery_fee || 3.50);
+          drv.today_earnings = Number(((drv.today_earnings || 0) + (Number(order.delivery_fee) || 0)).toFixed(2));
+          if (order.payment && order.payment.payment_method === 'cod') {
+            drv.cod_cash_in_hand = Number(((drv.cod_cash_in_hand || 0) + (Number(order.total) || 0)).toFixed(2));
+          }
         }
       }
     }
@@ -477,10 +793,22 @@ class DataStore {
 
   assignDriverToOrder(orderId, driverId) {
     const order = this.getOrderById(orderId);
-    if (!order) return null;
+    if (!order) return { error: 'Order not found.', status: 404 };
+    if (order.status !== 'ready_for_pickup') {
+      return { error: 'Order is not ready for pickup.', status: 400 };
+    }
+    if (order.driver_id) {
+      return { error: 'Order has already been accepted by another driver.', status: 409 };
+    }
 
-    const driver = this.drivers.find(d => d.id === driverId) || this.findUserById(driverId);
-    if (!driver) return null;
+    const driver = this.drivers.find(d => d.id === driverId);
+    if (!driver) return { error: 'Driver profile not found.', status: 404 };
+    if (!driver.is_approved) {
+      return { error: 'Your delivery partner account is pending admin approval.', status: 403 };
+    }
+    if (!driver.is_online) {
+      return { error: 'Go On Duty before accepting delivery tasks.', status: 400 };
+    }
 
     order.driver_id = driver.id;
     order.driver_name = driver.name;
@@ -496,13 +824,13 @@ class DataStore {
       delivery_status: 'accepted',
       pickup_address: rest?.address || order.restaurant_address || 'Restaurant',
       dropoff_address: order.delivery_address,
-      current_lat: driver.current_lat || 40.7185,
-      current_lng: driver.current_lng || -73.9960,
+      current_lat: driver.current_lat || 12.9345,
+      current_lng: driver.current_lng || 77.6205,
       estimated_arrival_mins: 15,
       assigned_at: new Date().toISOString()
     };
 
-    return order;
+    return { order };
   }
 
   updateDeliveryLocation(orderId, lat, lng) {
@@ -532,11 +860,23 @@ class DataStore {
 
   toggleDriverOnline(driverId, isOnline) {
     const drv = this.drivers.find(d => d.id === driverId);
-    if (drv) {
-      drv.is_online = isOnline !== undefined ? isOnline : !drv.is_online;
-      return drv;
+    if (!drv) return null;
+    if (!drv.is_approved && isOnline) {
+      return { error: 'Cannot go On Duty while account is pending admin approval.' };
     }
-    return null;
+    drv.is_online = isOnline !== undefined ? Boolean(isOnline) : !drv.is_online;
+    return { driver: drv };
+  }
+
+  approveDriver(driverId, isApproved) {
+    const drv = this.drivers.find(d => d.id === driverId);
+    if (!drv) return null;
+    const approved = Boolean(isApproved);
+    drv.is_approved = approved;
+    if (!approved) {
+      drv.is_online = false;
+    }
+    return drv;
   }
 
   // --- Admin Analytics & Stats ---
@@ -580,19 +920,14 @@ class DataStore {
     const rest = this.getRestaurantById(restaurantId);
     if (!rest) return null;
 
+    const owner = this.findUserById(rest.owner_id);
     const inputPin = String(pinOrPassword).trim();
     const pinMatches = rest.manager_pin && String(rest.manager_pin).trim() === inputPin;
     const passMatches = rest.manager_password && String(rest.manager_password).trim() === inputPin;
-    const defaultMatches = inputPin === 'password123';
+    const ownerPassMatches = owner?.password_hash ? bcrypt.compareSync(inputPin, owner.password_hash) : false;
 
-    if (pinMatches || passMatches || defaultMatches) {
-      const owner = this.findUserById(rest.owner_id) || {
-        id: `user_rest_${rest.id}`,
-        name: `${rest.name} Manager`,
-        email: `${rest.id}@foodsystem.com`,
-        role: 'restaurant',
-        restaurant_id: rest.id
-      };
+    if (pinMatches || passMatches || ownerPassMatches) {
+      if (!owner) return null;
       return { restaurant: rest, owner };
     }
     return null;

@@ -1,16 +1,9 @@
--- PostgreSQL Schema for Customer Food Order Management System
+-- Reference PostgreSQL Schema for Customer Food Order Management System
+-- Safe, non-destructive setup script (does not drop existing tables or data).
+-- NOTE: The current backend runtime uses an in-memory datastore seeded at startup.
+-- This file is preserved as a reference relational schema for future database integration.
 
--- Drop tables if needed
-DROP TABLE IF EXISTS deliveries CASCADE;
-DROP TABLE IF EXISTS payments CASCADE;
-DROP TABLE IF EXISTS order_items CASCADE;
-DROP TABLE IF EXISTS orders CASCADE;
-DROP TABLE IF EXISTS menu_items CASCADE;
-DROP TABLE IF EXISTS restaurants CASCADE;
-DROP TABLE IF EXISTS users CASCADE;
-
--- Create Users table
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(64) PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
@@ -19,12 +12,12 @@ CREATE TABLE users (
     phone VARCHAR(32),
     address TEXT,
     avatar_url TEXT,
+    is_restricted BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Create Restaurants table
-CREATE TABLE restaurants (
+CREATE TABLE IF NOT EXISTS restaurants (
     id VARCHAR(64) PRIMARY KEY,
     owner_id VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
     name VARCHAR(255) NOT NULL,
@@ -33,19 +26,18 @@ CREATE TABLE restaurants (
     image_url TEXT,
     address TEXT NOT NULL,
     phone VARCHAR(32),
-    rating NUMERIC(2,1) DEFAULT 4.5,
+    rating NUMERIC(2,1) DEFAULT 5.0,
     delivery_time_mins INT DEFAULT 30,
-    delivery_fee NUMERIC(6,2) DEFAULT 3.50,
-    min_order NUMERIC(6,2) DEFAULT 10.00,
-    is_open BOOLEAN DEFAULT TRUE,
-    is_approved BOOLEAN DEFAULT TRUE,
-    lat NUMERIC(9,6) DEFAULT 40.7128,
-    lng NUMERIC(9,6) DEFAULT -74.0060,
+    delivery_fee NUMERIC(6,2) DEFAULT 29.00,
+    min_order NUMERIC(6,2) DEFAULT 149.00,
+    is_open BOOLEAN DEFAULT FALSE,
+    is_approved BOOLEAN DEFAULT FALSE,
+    lat NUMERIC(9,6) DEFAULT 12.9716,
+    lng NUMERIC(9,6) DEFAULT 77.5946,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Create Menu Items table
-CREATE TABLE menu_items (
+CREATE TABLE IF NOT EXISTS menu_items (
     id VARCHAR(64) PRIMARY KEY,
     restaurant_id VARCHAR(64) NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL,
@@ -59,8 +51,7 @@ CREATE TABLE menu_items (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Create Orders table
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
     id VARCHAR(64) PRIMARY KEY,
     customer_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     restaurant_id VARCHAR(64) NOT NULL REFERENCES restaurants(id) ON DELETE RESTRICT,
@@ -85,8 +76,7 @@ CREATE TABLE orders (
     cancelled_at TIMESTAMP WITH TIME ZONE
 );
 
--- Create Order Items table
-CREATE TABLE order_items (
+CREATE TABLE IF NOT EXISTS order_items (
     id VARCHAR(64) PRIMARY KEY,
     order_id VARCHAR(64) NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     menu_item_id VARCHAR(64) REFERENCES menu_items(id) ON DELETE SET NULL,
@@ -96,8 +86,7 @@ CREATE TABLE order_items (
     special_notes TEXT
 );
 
--- Create Payments table (Mock & Gateway transactions)
-CREATE TABLE payments (
+CREATE TABLE IF NOT EXISTS payments (
     id VARCHAR(64) PRIMARY KEY,
     order_id VARCHAR(64) UNIQUE NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     transaction_id VARCHAR(128) UNIQUE NOT NULL,
@@ -109,8 +98,7 @@ CREATE TABLE payments (
     paid_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Create Deliveries table (Tracking & Dispatch)
-CREATE TABLE deliveries (
+CREATE TABLE IF NOT EXISTS deliveries (
     id VARCHAR(64) PRIMARY KEY,
     order_id VARCHAR(64) UNIQUE NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     driver_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -127,10 +115,9 @@ CREATE TABLE deliveries (
     delivered_at TIMESTAMP WITH TIME ZONE
 );
 
--- Create Indexes for fast querying
-CREATE INDEX idx_restaurants_cuisine ON restaurants(cuisine);
-CREATE INDEX idx_menu_items_restaurant ON menu_items(restaurant_id);
-CREATE INDEX idx_orders_customer ON orders(customer_id);
-CREATE INDEX idx_orders_restaurant ON orders(restaurant_id);
-CREATE INDEX idx_orders_status ON orders(status);
-CREATE INDEX idx_deliveries_driver ON deliveries(driver_id);
+CREATE INDEX IF NOT EXISTS idx_restaurants_cuisine ON restaurants(cuisine);
+CREATE INDEX IF NOT EXISTS idx_menu_items_restaurant ON menu_items(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_restaurant ON orders(restaurant_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS idx_deliveries_driver ON deliveries(driver_id);

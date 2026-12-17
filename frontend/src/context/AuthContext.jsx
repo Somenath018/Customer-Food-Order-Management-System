@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { api } from '../api/client';
 
 const AuthContext = createContext(null);
+const DEMO_MODE_ENABLED = import.meta.env.VITE_ENABLE_DEMO_MODE === 'true';
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
@@ -17,35 +18,57 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [demoUsers, setDemoUsers] = useState([]);
 
-  // Fetch demo users for convenience
+  // Fetch demo users only when local demo mode is explicitly enabled
   useEffect(() => {
+    if (!DEMO_MODE_ENABLED && !import.meta.env.DEV) {
+      return;
+    }
     api.getDemoUsers()
       .then((res) => {
         if (res && res.demoUsers) {
           setDemoUsers(res.demoUsers);
         }
       })
-      .catch((err) => console.warn('Could not prefetch demo users:', err));
+      .catch(() => {
+        setDemoUsers([]);
+      });
   }, []);
 
-  // Fetch driver profile if role is driver
   const loadDriverProfile = useCallback(async () => {
     try {
       const dashData = await api.getDriverDashboard();
       if (dashData && dashData.driver) {
         setDriver(dashData.driver);
+        return dashData.driver;
       }
-    } catch (err) {
-      console.warn('Could not fetch driver dashboard info:', err);
+      setDriver(null);
+      return null;
+    } catch {
+      setDriver(null);
+      return null;
     }
   }, []);
 
-  // Fetch current user details on boot if token exists
+  const persistSession = useCallback((nextToken, nextUser) => {
+    api.setToken(nextToken);
+    setToken(nextToken);
+    setUser(nextUser);
+    localStorage.setItem('foodie_user', JSON.stringify(nextUser));
+  }, []);
+
+  const clearSession = useCallback(() => {
+    api.setToken(null);
+    setToken(null);
+    setUser(null);
+    setDriver(null);
+    localStorage.removeItem('foodie_token');
+    localStorage.removeItem('foodie_user');
+  }, []);
+
   const checkAuth = useCallback(async () => {
     const savedToken = localStorage.getItem('foodie_token');
     if (!savedToken) {
-      setUser(null);
-      setDriver(null);
+      clearSession();
       setLoading(false);
       return;
     }
@@ -54,32 +77,21 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.getMe();
       if (res && res.user) {
-        setUser(res.user);
-        setToken(savedToken);
-        localStorage.setItem('foodie_user', JSON.stringify(res.user));
+        persistSession(savedToken, res.user);
         if (res.user.role === 'driver') {
           await loadDriverProfile();
+        } else {
+          setDriver(null);
         }
       } else {
-        api.setToken(null);
-        setUser(null);
-        setToken(null);
-        setDriver(null);
-        localStorage.removeItem('foodie_token');
-        localStorage.removeItem('foodie_user');
+        clearSession();
       }
-    } catch (err) {
-      console.warn('Session expired or invalid token:', err.message);
-      api.setToken(null);
-      setUser(null);
-      setToken(null);
-      setDriver(null);
-      localStorage.removeItem('foodie_token');
-      localStorage.removeItem('foodie_user');
+    } catch {
+      clearSession();
     } finally {
       setLoading(false);
     }
-  }, [loadDriverProfile]);
+  }, [clearSession, loadDriverProfile, persistSession]);
 
   useEffect(() => {
     checkAuth();
@@ -88,12 +100,11 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const res = await api.login(email, password);
     if (res && res.token && res.user) {
-      api.setToken(res.token);
-      setToken(res.token);
-      setUser(res.user);
-      localStorage.setItem('foodie_user', JSON.stringify(res.user));
+      persistSession(res.token, res.user);
       if (res.user.role === 'driver') {
         await loadDriverProfile();
+      } else {
+        setDriver(null);
       }
       return res;
     }
@@ -103,34 +114,46 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     const res = await api.register(userData);
     if (res && res.token && res.user) {
-      api.setToken(res.token);
-      setToken(res.token);
-      setUser(res.user);
-      localStorage.setItem('foodie_user', JSON.stringify(res.user));
-      if (res.user.role === 'driver') {
-        await loadDriverProfile();
-      }
+      persistSession(res.token, res.user);
+      setDriver(null);
       return res;
     }
     throw new Error('Invalid registration response');
   };
 
+  const registerRestaurant = async (partnerData) => {
+    const res = await api.registerRestaurant(partnerData);
+    if (res && res.token && res.user) {
+      persistSession(res.token, res.user);
+      setDriver(null);
+      return res;
+    }
+    throw new Error('Invalid restaurant registration response');
+  };
+
+  const registerDriver = async (driverData) => {
+    const res = await api.registerDriver(driverData);
+    if (res && res.token && res.user) {
+      persistSession(res.token, res.user);
+      if (res.driver) {
+        setDriver(res.driver);
+      } else {
+        await loadDriverProfile();
+      }
+      return res;
+    }
+    throw new Error('Invalid delivery partner registration response');
+  };
+
   const logout = () => {
-    api.setToken(null);
-    setToken(null);
-    setUser(null);
-    setDriver(null);
-    localStorage.removeItem('foodie_token');
-    localStorage.removeItem('foodie_user');
+    clearSession();
   };
 
   const restaurantLogin = async (restaurantId, pin) => {
     const res = await api.restaurantLogin(restaurantId, pin);
     if (res && res.token && res.user) {
-      api.setToken(res.token);
-      setToken(res.token);
-      setUser(res.user);
-      localStorage.setItem('foodie_user', JSON.stringify(res.user));
+      persistSession(res.token, res.user);
+      setDriver(null);
       return res;
     }
     throw new Error('Restaurant authentication failed');
@@ -138,44 +161,30 @@ export const AuthProvider = ({ children }) => {
 
   const toggleOnline = async (isOnline) => {
     const res = await api.toggleDriverStatus(isOnline);
-    if (res) {
-      setDriver((prev) => (prev ? { ...prev, is_online: isOnline } : { is_online: isOnline }));
+    if (res?.driver) {
+      setDriver(res.driver);
     }
     return res;
   };
 
   const quickLoginAs = async (targetRole) => {
-    let target = demoUsers.find(u => u.role === targetRole);
-    if (!target) {
-      const emailMap = {
-        customer: 'customer@foodsystem.com',
-        restaurant: 'restaurant@foodsystem.com',
-        driver: 'driver@foodsystem.com',
-        admin: 'admin@foodsystem.com'
-      };
-      const email = emailMap[targetRole] || 'customer@foodsystem.com';
-      return await login(email, 'password123');
+    const target = demoUsers.find((u) => u.role === targetRole);
+    if (!target || !target.token) {
+      throw new Error('Demo quick-login is not enabled in this environment.');
     }
 
-    if (target.token) {
-      api.setToken(target.token);
-      setToken(target.token);
-      localStorage.setItem('foodie_token', target.token);
-      try {
-        const meRes = await api.getMe();
-        setUser(meRes.user);
-        localStorage.setItem('foodie_user', JSON.stringify(meRes.user));
-        if (meRes.user.role === 'driver') {
-          await loadDriverProfile();
-        }
-      } catch {
-        setUser(target);
-        localStorage.setItem('foodie_user', JSON.stringify(target));
+    persistSession(target.token, target);
+    const meRes = await api.getMe();
+    if (meRes?.user) {
+      persistSession(target.token, meRes.user);
+      if (meRes.user.role === 'driver') {
+        await loadDriverProfile();
+      } else {
+        setDriver(null);
       }
-      return target;
-    } else {
-      return await login(target.email, 'password123');
+      return meRes.user;
     }
+    return target;
   };
 
   const updateProfile = async (profileUpdates) => {
@@ -203,6 +212,8 @@ export const AuthProvider = ({ children }) => {
         login,
         restaurantLogin,
         register,
+        registerRestaurant,
+        registerDriver,
         logout,
         quickLoginAs,
         toggleOnline,
