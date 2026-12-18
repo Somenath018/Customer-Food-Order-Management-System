@@ -26,8 +26,8 @@ export const FilterBar = ({
           <option value="relevance">Sort: Relevance</option>
           <option value="delivery_time">Fastest Delivery</option>
           <option value="rating">Rating: High to Low</option>
-          <option value="cost_asc">Cost: Low to High</option>
-          <option value="cost_desc">Cost: High to Low</option>
+          <option value="cost_asc">Delivery Fee: Low to High</option>
+          <option value="cost_desc">Delivery Fee: High to Low</option>
         </select>
         <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
       </div>

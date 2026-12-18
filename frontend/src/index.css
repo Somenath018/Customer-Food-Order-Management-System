@@ -2,40 +2,40 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
-  --color-brand-primary: #C93B17;
-  --color-brand-hover: #A82E0F;
-  --color-brand-accent: #E04F26;
-  --color-brand-soft: #FFF2EC;
-  --color-brand-border: #FBD4C3;
-  --color-canvas: #FAF7F2;
+  --color-brand-primary: #0D5C4B;
+  --color-brand-hover: #094538;
+  --color-brand-accent: #D97706;
+  --color-brand-soft: #ECFDF5;
+  --color-brand-border: #A7F3D0;
+  --color-canvas: #F5F7F6;
   --color-surface: #FFFFFF;
-  --color-subtle: #F3EFE8;
-  --color-espresso: #1C1917;
-  --color-espresso-light: #292524;
+  --color-subtle: #EDF2F0;
+  --color-espresso: #0F172A;
+  --color-espresso-light: #1E293B;
   --color-teal-accent: #0F766E;
 }
 
 @layer base {
   :root {
-    --bg-canvas: #FAF7F2;
+    --bg-canvas: #F5F7F6;
     --bg-surface: #FFFFFF;
-    --bg-subtle: #F3EFE8;
-    --bg-dark: #1C1917;
-    --bg-dark-elevated: #292524;
+    --bg-subtle: #EDF2F0;
+    --bg-dark: #0F172A;
+    --bg-dark-elevated: #1E293B;
 
-    --text-primary: #1C1917;
-    --text-secondary: #44403C;
-    --text-muted: #78716C;
+    --text-primary: #0F172A;
+    --text-secondary: #334155;
+    --text-muted: #64748B;
 
-    --border-subtle: #E7E0D6;
-    --border-strong: #D6CEC2;
+    --border-subtle: #E2E8F0;
+    --border-strong: #CBD5E1;
 
-    --brand-primary: #C93B17;
-    --brand-hover: #A82E0F;
-    --brand-accent: #E04F26;
-    --brand-soft: #FFF2EC;
-    --brand-border: #FBD4C3;
-    --brand-gradient: linear-gradient(135deg, #C93B17 0%, #E04F26 55%, #B91C1C 100%);
+    --brand-primary: #0D5C4B;
+    --brand-hover: #094538;
+    --brand-accent: #D97706;
+    --brand-soft: #ECFDF5;
+    --brand-border: #A7F3D0;
+    --brand-gradient: linear-gradient(135deg, #094538 0%, #0D5C4B 55%, #115E59 100%);
 
     --accent-teal: #0F766E;
     --accent-teal-soft: #ECFDF5;

@@ -170,9 +170,19 @@ export function AppContent() {
     setActiveView('home');
   };
 
-  const handleOrderPlaced = (newOrder) => {
-    setActiveTrackingOrder(newOrder);
-  };
+  const handleSearchSubmit = useCallback((queryValue) => {
+    const nextQuery = typeof queryValue === 'string' ? queryValue : searchQuery;
+    setSearchQuery(nextQuery);
+    setDebouncedSearchQuery(nextQuery);
+    if (activeView !== 'home') {
+      setSelectedRestaurantId(null);
+      setActiveView('home');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeView, searchQuery]);
+
+  const isCustomerRole = !role || role === 'customer' || role === 'guest';
+  const isCustomerView = activeView === 'home' || activeView === 'restaurant-detail' || activeView === 'orders';
 
   // Normal Role Navigation with Authentication Verification
   const handleRoleSelect = (targetRole) => {
@@ -219,10 +229,10 @@ export function AppContent() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center">
         <div className="flex flex-col items-center space-y-3">
-          <div className="w-12 h-12 border-4 border-[#FF5200] border-t-transparent rounded-full animate-spin"></div>
-          <span className="text-xs font-black text-slate-700 tracking-wider">Loading Foodie...</span>
+          <div className="w-12 h-12 border-4 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin"></div>
+          <span className="text-xs font-black text-[var(--text-secondary)] tracking-wider">Loading Foodie...</span>
         </div>
       </div>
     );
@@ -240,6 +250,7 @@ export function AppContent() {
       <Navbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onSearchSubmit={handleSearchSubmit}
         activeView={activeView}
         onViewChange={(v) => {
           if (v === 'restaurant' || v === 'driver' || v === 'admin') {
@@ -276,10 +287,10 @@ export function AppContent() {
               <div
                 role="status"
                 aria-live="polite"
-                className="bg-white rounded-3xl border border-orange-200/90 shadow-xs px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="bg-white rounded-3xl border border-[var(--brand-border)] shadow-xs px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-start sm:items-center gap-3">
-                  <div className="w-9 h-9 rounded-2xl bg-orange-100 text-[#FF5200] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                     <Search className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div>
@@ -309,7 +320,7 @@ export function AppContent() {
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#FF5200] border border-orange-200 text-xs font-extrabold transition cursor-pointer"
+                    className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--brand-soft)] hover:bg-emerald-100 text-[var(--brand-primary)] border border-[var(--brand-border)] text-xs font-extrabold transition cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Clear search</span>
@@ -388,12 +399,12 @@ export function AppContent() {
               </div>
             ) : loadingRestaurants ? (
               <div className="py-20 flex flex-col items-center justify-center space-y-3">
-                <div className="w-10 h-10 border-4 border-[#FF5200] border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-10 h-10 border-4 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin"></div>
                 <span className="text-xs font-bold text-slate-600">Finding delicious restaurants...</span>
               </div>
             ) : processedRestaurants.length === 0 ? (
               <div className="py-20 text-center bg-white rounded-3xl border border-slate-200/80 p-8 space-y-3">
-                <div className="w-14 h-14 mx-auto rounded-full bg-orange-100 text-[#FF5200] flex items-center justify-center font-black">
+                <div className="w-14 h-14 mx-auto rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center font-black">
                   🍴
                 </div>
                 <h4 className="text-base font-black text-slate-900">
@@ -413,7 +424,7 @@ export function AppContent() {
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="px-4 py-2 rounded-2xl bg-orange-50 text-[#FF5200] border border-orange-200 font-extrabold text-xs hover:bg-orange-100 cursor-pointer"
+                      className="px-4 py-2 rounded-2xl bg-[var(--brand-soft)] text-[var(--brand-primary)] border border-[var(--brand-border)] font-extrabold text-xs hover:bg-emerald-100 cursor-pointer"
                     >
                       Clear Search
                     </button>
@@ -428,7 +439,7 @@ export function AppContent() {
                       setFastDelivery(false);
                       setOnlyOpen(false);
                     }}
-                    className="px-5 py-2 rounded-2xl bg-[#FF5200] text-white font-extrabold text-xs hover:brightness-105 shadow-md shadow-orange-500/20 cursor-pointer"
+                    className="px-5 py-2 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-extrabold text-xs shadow-md cursor-pointer"
                   >
                     Reset All Filters
                   </button>
@@ -481,21 +492,24 @@ export function AppContent() {
         )}
       </main>
 
-      {/* Slide-over Cart Drawer */}
-      <CartDrawer
-        onProceedToCheckout={() => setIsCheckoutOpen(true)}
-        onOpenAuth={() => {
-          setAuthTargetRole('customer');
-          setIsAuthOpen(true);
-        }}
-      />
+      {/* Slide-over Cart Drawer & Checkout (Customer Only) */}
+      {isCustomerRole && isCustomerView && (
+        <>
+          <CartDrawer
+            onProceedToCheckout={() => setIsCheckoutOpen(true)}
+            onOpenAuth={() => {
+              setAuthTargetRole('customer');
+              setIsAuthOpen(true);
+            }}
+          />
 
-      {/* Checkout Modal */}
-      <CheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
-        onOrderPlaced={handleOrderPlaced}
-      />
+          <CheckoutModal
+            isOpen={isCheckoutOpen}
+            onClose={() => setIsCheckoutOpen(false)}
+            onOrderPlaced={(newOrder) => setActiveTrackingOrder(newOrder)}
+          />
+        </>
+      )}
 
       {/* Real-Time Live Order Tracking Modal */}
       <OrderTrackingModal

@@ -18,40 +18,35 @@ export const CategorySlider = ({ selectedCategory, onSelectCategory }) => {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg sm:text-xl font-black text-slate-900">What's on your mind?</h3>
-          <p className="text-xs text-slate-500">Explore curated cuisines delivered with love</p>
+          <h3 className="text-lg sm:text-xl font-black text-[var(--text-primary)] tracking-tight">Explore by Craving</h3>
+          <p className="text-xs text-[var(--text-muted)]">Tap a cuisine tile to filter kitchens and dishes</p>
         </div>
       </div>
 
-      {/* Horizontal Scrollable Categories */}
-      <div className="flex items-center space-x-4 overflow-x-auto pb-2 pt-1 no-scrollbar scroll-smooth">
+      {/* Horizontal Scrollable Category Tiles */}
+      <div className="flex items-center space-x-3 overflow-x-auto pb-2 pt-1 no-scrollbar scroll-smooth">
         {CATEGORIES.map((cat) => {
           const isSelected = selectedCategory === cat.id;
           return (
             <button
+              type="button"
               key={cat.id}
               onClick={() => onSelectCategory(cat.id)}
-              className="flex flex-col items-center space-y-2 shrink-0 group cursor-pointer focus:outline-none"
+              className={`flex items-center space-x-2.5 px-3 py-2 rounded-2xl shrink-0 border transition-all duration-200 cursor-pointer focus:outline-none ${
+                isSelected
+                  ? 'bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-md'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)]'
+              }`}
             >
-              <div
-                className={`w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden p-1 transition-all duration-300 transform group-hover:scale-105 shadow-md ${
-                  isSelected
-                    ? 'ring-4 ring-[var(--brand-primary)] bg-[var(--brand-soft)]'
-                    : 'border-2 border-[var(--border-subtle)] bg-[var(--bg-surface)] group-hover:border-[var(--brand-border)]'
-                }`}
-              >
+              <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 bg-slate-100">
                 <img
                   src={cat.image}
                   alt={cat.name}
-                  className="w-full h-full object-cover rounded-full group-hover:rotate-3 transition-transform duration-300"
+                  className="w-full h-full object-cover"
                   loading="lazy"
                 />
               </div>
-              <span
-                className={`text-xs font-bold transition-colors ${
-                  isSelected ? 'text-[var(--brand-primary)] font-black' : 'text-[var(--text-secondary)] group-hover:text-[var(--brand-primary)]'
-                }`}
-              >
+              <span className="text-xs font-extrabold whitespace-nowrap pr-1">
                 {cat.name}
               </span>
             </button>

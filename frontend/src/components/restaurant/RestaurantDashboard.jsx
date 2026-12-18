@@ -63,7 +63,7 @@ export const RestaurantDashboard = ({ onBackToCustomer }) => {
     description: '',
     phone: '',
     address: '',
-    delivery_fee: 2.99,
+    delivery_fee: 29,
     delivery_time_mins: 30,
     image_url: ''
   });

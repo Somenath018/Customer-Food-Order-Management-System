@@ -33,6 +33,7 @@ export const OrderTrackingModal = ({ order: initialOrder, isOpen, onClose, onOpe
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
   const driverMarkerRef = useRef(null);
+  const polylineRef = useRef(null);
 
   useEffect(() => {
     setOrder(initialOrder);
@@ -81,17 +82,26 @@ export const OrderTrackingModal = ({ order: initialOrder, isOpen, onClose, onOpe
     }
   }, [lastEvent, order]);
 
-  // Setup Leaflet map when out for delivery or viewing map
+  // Setup Leaflet map once per modal open
   useEffect(() => {
     if (!isOpen || !mapRef.current) return;
 
     if (!mapInstance.current) {
-      // Default to Bengaluru coordinates or order coords
-      const centerLat = 12.9716;
-      const centerLng = 77.5946;
+      const restPos = [
+        order?.delivery?.pickup_lat || 12.9780,
+        order?.delivery?.pickup_lng || 77.5990
+      ];
+      const custPos = [
+        order?.delivery?.dropoff_lat || 12.9660,
+        order?.delivery?.dropoff_lng || 77.5910
+      ];
+      const driverPos = [
+        driverLocation?.lat || order?.delivery?.current_lat || 12.9720,
+        driverLocation?.lng || order?.delivery?.current_lng || 77.5950
+      ];
 
       const map = L.map(mapRef.current, {
-        center: [centerLat, centerLng],
+        center: driverPos,
         zoom: 14,
         zoomControl: false
       });
@@ -103,11 +113,11 @@ export const OrderTrackingModal = ({ order: initialOrder, isOpen, onClose, onOpe
       // Restaurant Marker
       const restIcon = L.divIcon({
         className: 'custom-rest-marker',
-        html: `<div style="background:#FF5200; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 4px 10px rgba(0,0,0,0.3); font-size:16px;">🍳</div>`,
+        html: `<div style="background:#0D5C4B; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 4px 10px rgba(0,0,0,0.3); font-size:16px;">🍳</div>`,
         iconSize: [34, 34],
         iconAnchor: [17, 17]
       });
-      L.marker([12.9780, 77.5990], { icon: restIcon })
+      L.marker(restPos, { icon: restIcon })
         .addTo(map)
         .bindPopup(`<b>${order?.restaurant_name || 'Restaurant'}</b><br/>Food Pickup Hub`);
 
@@ -118,27 +128,25 @@ export const OrderTrackingModal = ({ order: initialOrder, isOpen, onClose, onOpe
         iconSize: [34, 34],
         iconAnchor: [17, 17]
       });
-      L.marker([12.9660, 77.5910], { icon: custIcon })
+      L.marker(custPos, { icon: custIcon })
         .addTo(map)
         .bindPopup(`<b>Your Delivery Location</b><br/>${order?.delivery_address || 'Home'}`);
 
       // Driver Bike Marker
       const bikeIcon = L.divIcon({
         className: 'custom-bike-marker',
-        html: `<div style="background:#2563EB; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 4px 12px rgba(37,99,235,0.4); font-size:18px;">🛵</div>`,
+        html: `<div style="background:#D97706; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 4px 12px rgba(217,119,6,0.4); font-size:18px;">🛵</div>`,
         iconSize: [38, 38],
         iconAnchor: [19, 19]
       });
 
-      const initialDriverPos = [12.9720, 77.5950];
-      const bikeMarker = L.marker(initialDriverPos, { icon: bikeIcon })
+      const bikeMarker = L.marker(driverPos, { icon: bikeIcon })
         .addTo(map)
         .bindPopup(`<b>${order?.driver_name || 'Delivery Partner'}</b><br/>En Route`);
       driverMarkerRef.current = bikeMarker;
 
-      // Draw polyline connecting path
-      L.polyline([[12.9780, 77.5990], [12.9720, 77.5950], [12.9660, 77.5910]], {
-        color: '#FF5200',
+      polylineRef.current = L.polyline([restPos, driverPos, custPos], {
+        color: '#0D5C4B',
         weight: 4,
         dashArray: '8, 8',
         opacity: 0.8
@@ -151,9 +159,29 @@ export const OrderTrackingModal = ({ order: initialOrder, isOpen, onClose, onOpe
       if (mapInstance.current) {
         mapInstance.current.remove();
         mapInstance.current = null;
+        driverMarkerRef.current = null;
+        polylineRef.current = null;
       }
     };
-  }, [isOpen, order]);
+  }, [isOpen]);
+
+  // Dynamically update driver marker & route polyline on live GPS updates
+  useEffect(() => {
+    if (!mapInstance.current || !driverMarkerRef.current || !driverLocation) return;
+    const nextPos = [driverLocation.lat, driverLocation.lng];
+    driverMarkerRef.current.setLatLng(nextPos);
+    if (polylineRef.current) {
+      const restPos = [
+        order?.delivery?.pickup_lat || 12.9780,
+        order?.delivery?.pickup_lng || 77.5990
+      ];
+      const custPos = [
+        order?.delivery?.dropoff_lat || 12.9660,
+        order?.delivery?.dropoff_lng || 77.5910
+      ];
+      polylineRef.current.setLatLngs([restPos, nextPos, custPos]);
+    }
+  }, [driverLocation, order?.delivery?.pickup_lat, order?.delivery?.pickup_lng, order?.delivery?.dropoff_lat, order?.delivery?.dropoff_lng]);
 
   if (!isOpen || !order) return null;
 
