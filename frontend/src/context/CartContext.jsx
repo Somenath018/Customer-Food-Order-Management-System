@@ -56,13 +56,20 @@ export const CartProvider = ({ children }) => {
     setIsCartOpen(open);
   };
 
-  const addToCart = (foodItem, restData, customizations = {}) => {
+  const addToCart = (foodItem, restData, customizations = {}, qty = 1) => {
+    if (role && role !== 'customer' && role !== 'guest') {
+      return;
+    }
+
+    const safeQty = Math.max(1, Number(qty) || 1);
+
     // Check if adding from a different restaurant
     if (restaurant && restaurant.id !== restData.id && items.length > 0) {
       setConflictModal({
         pendingItem: foodItem,
         newRestaurant: restData,
-        customizations
+        customizations,
+        quantity: safeQty
       });
       return;
     }
@@ -79,7 +86,10 @@ export const CartProvider = ({ children }) => {
       const existingIdx = prev.findIndex((i) => i.cartKey === itemKey);
       if (existingIdx > -1) {
         const copy = [...prev];
-        copy[existingIdx].quantity += 1;
+        copy[existingIdx] = {
+          ...copy[existingIdx],
+          quantity: copy[existingIdx].quantity + safeQty
+        };
         return copy;
       } else {
         return [
@@ -88,7 +98,7 @@ export const CartProvider = ({ children }) => {
             ...foodItem,
             cartKey: itemKey,
             menu_item_id: foodItem.id,
-            quantity: 1,
+            quantity: safeQty,
             customizations: customizations || {},
             restaurant_id: restData.id,
             restaurant_name: restData.name
@@ -100,6 +110,26 @@ export const CartProvider = ({ children }) => {
     setIsCartOpen(true);
   };
 
+  const reorderItems = (orderItems = [], restData) => {
+    if ((role && role !== 'customer' && role !== 'guest') || !orderItems.length || !restData?.id) {
+      return;
+    }
+    const mapped = orderItems.map((item) => ({
+      ...item,
+      id: item.menu_item_id || item.id,
+      cartKey: item.menu_item_id || item.id,
+      menu_item_id: item.menu_item_id || item.id,
+      quantity: Math.max(1, Number(item.quantity) || 1),
+      customizations: item.customizations || {},
+      restaurant_id: restData.id,
+      restaurant_name: restData.name
+    }));
+    setItems(mapped);
+    setRestaurant(restData);
+    setAppliedCoupon(null);
+    setIsCartOpen(true);
+  };
+
   const resolveConflict = (replace) => {
     if (replace && conflictModal) {
       setItems([
@@ -107,7 +137,7 @@ export const CartProvider = ({ children }) => {
           ...conflictModal.pendingItem,
           cartKey: conflictModal.pendingItem.id,
           menu_item_id: conflictModal.pendingItem.id,
-          quantity: 1,
+          quantity: conflictModal.quantity || 1,
           customizations: conflictModal.customizations || {},
           restaurant_id: conflictModal.newRestaurant.id,
           restaurant_name: conflictModal.newRestaurant.name
@@ -150,7 +180,10 @@ export const CartProvider = ({ children }) => {
   // Calculations
   const subtotal = items.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
   
-  let deliveryFee = restaurant ? Number(restaurant.delivery_fee) || 2.99 : 2.99;
+  let deliveryFee =
+    restaurant && restaurant.delivery_fee !== undefined && restaurant.delivery_fee !== null
+      ? Number(restaurant.delivery_fee)
+      : 29;
   if (appliedCoupon?.freeDelivery) {
     deliveryFee = 0;
   }
@@ -200,9 +233,10 @@ export const CartProvider = ({ children }) => {
         specialInstructions,
         isCartOpen,
         conflictModal,
-        setIsCartOpen,
+        setIsCartOpen: safeSetIsCartOpen,
         setSpecialInstructions,
         addToCart,
+        reorderItems,
         updateQuantity,
         removeFromCart,
         clearCart,

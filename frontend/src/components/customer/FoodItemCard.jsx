@@ -1,9 +1,12 @@
 import React from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { Star, Plus, Minus, Sparkles } from 'lucide-react';
 
 export const FoodItemCard = ({ item, restaurant, onCustomize }) => {
+  const { role } = useAuth();
   const { items, addToCart, updateQuantity } = useCart();
+  const canUseCart = !role || role === 'customer' || role === 'guest';
 
   const isVeg = item.dietary === 'veg' || item.dietary === 'vegan';
   const cartItem = items.find((i) => i.id === item.id);
@@ -82,46 +85,48 @@ export const FoodItemCard = ({ item, restaurant, onCustomize }) => {
           />
         </div>
 
-        {/* Add / Quantity Button Overlaid */}
-        <div className="-mt-4 w-24 sm:w-28 shadow-lg">
-          {item.is_available === false ? (
-            <div className="py-1.5 px-3 rounded-xl bg-slate-200 text-slate-500 text-center text-xs font-bold uppercase">
-              Unavailable
-            </div>
-          ) : currentQuantity > 0 ? (
-            <div className="flex items-center justify-between bg-white rounded-xl border-2 border-[#FF5200] px-2 py-1 text-[#FF5200] font-black text-xs shadow-md">
+        {/* Add / Quantity Button Overlaid (Customer Only) */}
+        {canUseCart && (
+          <div className="-mt-4 w-24 sm:w-28 shadow-lg">
+            {item.is_available === false ? (
+              <div className="py-1.5 px-3 rounded-xl bg-slate-200 text-slate-500 text-center text-xs font-bold uppercase">
+                Unavailable
+              </div>
+            ) : currentQuantity > 0 ? (
+              <div className="flex items-center justify-between bg-white rounded-xl border-2 border-[var(--brand-primary)] px-2 py-1 text-[var(--brand-primary)] font-black text-xs shadow-md">
+                <button
+                  onClick={() => updateQuantity(cartItem.cartKey, currentQuantity - 1)}
+                  className="p-1 hover:bg-[var(--brand-soft)] rounded-lg cursor-pointer"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="font-extrabold text-sm">{currentQuantity}</span>
+                <button
+                  onClick={() => updateQuantity(cartItem.cartKey, currentQuantity + 1)}
+                  className="p-1 hover:bg-[var(--brand-soft)] rounded-lg cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
               <button
-                onClick={() => updateQuantity(cartItem.cartKey, currentQuantity - 1)}
-                className="p-1 hover:bg-orange-50 rounded-lg cursor-pointer"
+                onClick={handleAdd}
+                className="w-full py-1.5 px-3 rounded-xl bg-white hover:bg-[var(--brand-soft)] text-[var(--brand-primary)] border-2 border-[var(--brand-primary)] font-black text-xs uppercase tracking-wider transition-all shadow-md hover:scale-102 cursor-pointer flex items-center justify-center space-x-1"
               >
-                <Minus className="w-3.5 h-3.5" />
+                <span>ADD</span>
+                <Plus className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
               </button>
-              <span className="font-extrabold text-sm">{currentQuantity}</span>
-              <button
-                onClick={() => updateQuantity(cartItem.cartKey, currentQuantity + 1)}
-                className="p-1 hover:bg-orange-50 rounded-lg cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={handleAdd}
-              className="w-full py-1.5 px-3 rounded-xl bg-white hover:bg-orange-50 text-[#FF5200] border-2 border-[#FF5200] font-black text-xs uppercase tracking-wider transition-all shadow-md hover:scale-102 cursor-pointer flex items-center justify-center space-x-1"
-            >
-              <span>ADD</span>
-              <Plus className="w-3.5 h-3.5 text-[#FF5200]" />
-            </button>
-          )}
+            )}
 
-          {/* Customisable indicator */}
-          <button
-            onClick={() => onCustomize && onCustomize(item)}
-            className="w-full text-center text-[10px] text-slate-500 hover:text-[#FF5200] font-bold mt-1 cursor-pointer"
-          >
-            Customisable ⚙️
-          </button>
-        </div>
+            {/* Customisable indicator */}
+            <button
+              onClick={() => onCustomize && onCustomize(item)}
+              className="w-full text-center text-[10px] text-slate-500 hover:text-[var(--brand-primary)] font-bold mt-1 cursor-pointer"
+            >
+              Customisable ⚙️
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
