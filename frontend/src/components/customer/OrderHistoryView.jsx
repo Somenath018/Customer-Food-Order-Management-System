@@ -16,7 +16,7 @@ import {
 export const OrderHistoryView = ({ onTrackOrder, onOpenReview, onGoToRestaurants }) => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { addToCart } = useCart();
+  const { reorderItems } = useCart();
 
   const fetchOrders = async () => {
     try {
@@ -41,18 +41,9 @@ export const OrderHistoryView = ({ onTrackOrder, onOpenReview, onGoToRestaurants
     const mockRest = {
       id: order.restaurant_id,
       name: order.restaurant_name,
-      delivery_fee: order.delivery_fee || 2.99
+      delivery_fee: order.delivery_fee ?? 29
     };
-    order.items.forEach((item) => {
-      addToCart(
-        {
-          id: item.menu_item_id,
-          name: item.name,
-          price: item.price
-        },
-        mockRest
-      );
-    });
+    reorderItems(order.items, mockRest);
   };
 
   if (loading) {

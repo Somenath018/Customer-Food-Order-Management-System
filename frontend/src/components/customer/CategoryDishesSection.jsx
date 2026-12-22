@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { Plus, Check, Star, AlertCircle, RefreshCw } from 'lucide-react';
 
@@ -17,7 +18,9 @@ export const CategoryDishesSection = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [addedIds, setAddedIds] = useState(new Set());
+  const { role } = useAuth();
   const { addToCart } = useCart();
+  const canUseCart = !role || role === 'customer' || role === 'guest';
 
   const fetchDishes = useCallback((signal) => {
     setLoading(true);
@@ -153,7 +156,7 @@ export const CategoryDishesSection = ({
         <div>
           <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center space-x-2">
             <span>{title}</span>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-[#FF5200]">
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] border border-[var(--brand-border)]">
               {dishes.length} dishes
             </span>
           </h3>
@@ -171,7 +174,7 @@ export const CategoryDishesSection = ({
           return (
             <div
               key={dish.id}
-              className="bg-white rounded-3xl p-3.5 border border-slate-200/80 hover:border-orange-200 hover:shadow-lg transition-all duration-200 flex flex-col justify-between group"
+              className="bg-white rounded-2xl p-3.5 border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] hover:shadow-lg transition-all duration-200 flex flex-col justify-between group"
             >
               <div>
                 {/* Dish Image Container */}
@@ -199,7 +202,7 @@ export const CategoryDishesSection = ({
                 </div>
 
                 {/* Dish Details */}
-                <h4 className="text-sm font-extrabold text-slate-900 group-hover:text-[#FF5200] transition-colors line-clamp-1">
+                <h4 className="text-sm font-extrabold text-slate-900 group-hover:text-[var(--brand-primary)] transition-colors line-clamp-1">
                   {dish.name}
                 </h4>
 
@@ -216,7 +219,7 @@ export const CategoryDishesSection = ({
                   className="text-left cursor-pointer group/rest overflow-hidden"
                   title={`View ${dish.restaurant_name} menu`}
                 >
-                  <span className="text-[11px] text-slate-600 font-bold block truncate group-hover/rest:text-[#FF5200]">
+                  <span className="text-[11px] text-slate-600 font-bold block truncate group-hover/rest:text-[var(--brand-primary)]">
                     {dish.restaurant_name}
                   </span>
                   <span className="text-[10px] text-emerald-600 font-semibold flex items-center space-x-1">
@@ -226,27 +229,29 @@ export const CategoryDishesSection = ({
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleAddToCart(dish)}
-                  className={`px-3.5 py-1.5 rounded-xl font-black text-xs transition-all shadow-xs cursor-pointer shrink-0 flex items-center space-x-1 ${
-                    isJustAdded
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-orange-50 text-[#FF5200] hover:bg-[#FF5200] hover:text-white border border-orange-200'
-                  }`}
-                >
-                  {isJustAdded ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>ADDED</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>ADD</span>
-                    </>
-                  )}
-                </button>
+                {canUseCart && (
+                  <button
+                    type="button"
+                    onClick={() => handleAddToCart(dish)}
+                    className={`px-3.5 py-1.5 rounded-xl font-black text-xs transition-all shadow-xs cursor-pointer shrink-0 flex items-center space-x-1 ${
+                      isJustAdded
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[var(--brand-soft)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white border border-[var(--brand-border)]'
+                    }`}
+                  >
+                    {isJustAdded ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>ADDED</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>ADD</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           );

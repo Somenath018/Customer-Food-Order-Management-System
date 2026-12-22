@@ -21,6 +21,7 @@ import {
 export const Navbar = ({
   searchQuery,
   onSearchChange,
+  onSearchSubmit,
   activeView,
   onViewChange,
   onOpenAuth,
@@ -34,6 +35,7 @@ export const Navbar = ({
   const desktopSearchId = useId();
   const mobileSearchId = useId();
 
+  const isCustomerRole = !role || role === 'customer' || role === 'guest';
   const isCustomerSearchVisible =
     activeView === 'home' || activeView === 'restaurant-detail' || activeView === 'orders';
 
@@ -49,7 +51,9 @@ export const Navbar = ({
   const handleSearchSubmit = (e) => {
     if (e.nativeEvent?.isComposing) return;
     e.preventDefault();
-    if (activeView !== 'home') {
+    if (onSearchSubmit) {
+      onSearchSubmit(searchQuery || '');
+    } else if (activeView !== 'home') {
       onViewChange('home');
     }
   };
@@ -63,11 +67,11 @@ export const Navbar = ({
 
   const renderSearchBar = (inputId, placeholder) => (
     <search className="w-full">
-      <form role="search" onSubmit={handleSearchSubmit} className="relative w-full">
+      <form role="search" onSubmit={handleSearchSubmit} className="relative w-full flex items-center">
         <label htmlFor={inputId} className="sr-only">
           Search restaurants, dishes, or cuisines
         </label>
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" aria-hidden="true" />
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" aria-hidden="true" />
         <input
           id={inputId}
           name="q"
@@ -81,18 +85,27 @@ export const Navbar = ({
           value={searchQuery || ''}
           onChange={(e) => handleSearchInputChange(e.target.value)}
           onKeyDown={handleSearchKeyDown}
-          className="w-full pl-10 pr-9 py-2.5 bg-slate-100/80 hover:bg-slate-100 focus:bg-white rounded-2xl text-xs text-slate-800 placeholder-slate-400 border border-transparent focus:border-orange-300 focus:ring-2 focus:ring-orange-100 outline-none transition [&::-webkit-search-cancel-button]:appearance-none"
+          className="w-full pl-10 pr-24 py-2.5 bg-[var(--bg-subtle)] hover:bg-slate-100 focus:bg-white rounded-2xl text-xs text-[var(--text-primary)] placeholder-slate-400 border border-[var(--border-subtle)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-soft)] outline-none transition [&::-webkit-search-cancel-button]:appearance-none"
         />
-        {searchQuery && (
+        <div className="absolute right-1.5 flex items-center space-x-1">
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange && onSearchChange('')}
+              aria-label="Clear search"
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
           <button
-            type="button"
-            onClick={() => onSearchChange && onSearchChange('')}
-            aria-label="Clear search"
-            className="absolute right-2.5 top-2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+            type="submit"
+            aria-label="Search"
+            className="px-3 py-1.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white text-[11px] font-bold transition cursor-pointer shadow-xs"
           >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            Search
           </button>
-        )}
+        </div>
       </form>
     </search>
   );
@@ -113,7 +126,7 @@ export const Navbar = ({
             onClick={onOpenLocation}
             className="hidden md:flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl hover:bg-slate-100 border border-transparent hover:border-slate-200 transition text-left cursor-pointer group"
           >
-            <MapPin className="w-4 h-4 text-[#FF5200] shrink-0 group-hover:animate-bounce" />
+            <MapPin className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
             <div className="flex flex-col">
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex items-center space-x-1">
                 <span>{selectedAddress?.tag || 'Location'}</span>
@@ -141,30 +154,32 @@ export const Navbar = ({
               onClick={() => onViewChange('orders')}
               className={`flex items-center space-x-1.5 px-3 py-2 rounded-2xl text-xs font-bold transition cursor-pointer ${
                 activeView === 'orders'
-                  ? 'bg-orange-50 text-[#FF5200] border border-orange-200'
+                  ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] border border-[var(--brand-border)]'
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
               title="View my past and active orders"
             >
-              <Clock className="w-4 h-4 text-[#FF5200]" />
+              <Clock className="w-4 h-4 text-[var(--brand-primary)]" />
               <span className="hidden sm:inline">My Orders</span>
             </button>
           )}
 
-          {/* Cart Floating Button (Customer View) */}
-          <button
-            type="button"
-            onClick={() => setIsCartOpen(true)}
-            className="brand-cta relative flex items-center space-x-2 px-3.5 py-2 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-extrabold text-xs transition shadow-md cursor-pointer"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span className="hidden sm:inline">Cart</span>
-            {totalItemCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-white text-[var(--brand-primary)] flex items-center justify-center font-black text-[11px] shadow-xs">
-                {totalItemCount}
-              </span>
-            )}
-          </button>
+          {/* Cart Floating Button (Customer View Only) */}
+          {isCustomerRole && isCustomerSearchVisible && (
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="brand-cta relative flex items-center space-x-2 px-3.5 py-2 rounded-2xl bg-[var(--brand-primary)] hover:bg-[var(--brand-hover)] text-white font-extrabold text-xs transition shadow-md cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span className="hidden sm:inline">Cart</span>
+              {totalItemCount > 0 && (
+                <span className="w-5 h-5 rounded-full bg-white text-[var(--brand-primary)] flex items-center justify-center font-black text-[11px] shadow-xs">
+                  {totalItemCount}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* User Account / Login */}
           {user ? (
@@ -196,7 +211,7 @@ export const Navbar = ({
                   <div className="p-3 border-b border-slate-100">
                     <div className="text-xs font-extrabold text-slate-900">{user.name}</div>
                     <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
-                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-100 text-[#FF5200]">
+                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[var(--brand-soft)] text-[var(--brand-primary)]">
                       {user.role}
                     </span>
                   </div>
